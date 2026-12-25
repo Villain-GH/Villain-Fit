@@ -3,29 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Villain Fit</title>
 <meta name="description" content="A character creator in your browser, made for Villain Wear.">
 <meta property="og:title" content="Villain Fit">
 <meta property="og:description" content="A character creator in your browser, made for Villain Wear.">
 <meta property="og:image" content="https://villain.fit/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<style>
-*{box-sizing:border-box;margin:0}
-body{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(80% 60% at 20% 0,#573a66,transparent),#1b1824;color:#f4f1ea;font:17px/1.6 "Open Sans",system-ui,sans-serif}
-main{width:min(1040px,100%);text-align:center}
-img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid #d4b87866}
-h1{margin:28px 0 6px;font-size:clamp(28px,5vw,44px);letter-spacing:.04em}
-p{color:#cdcbd6;max-width:56ch;margin:0 auto}
-a{display:inline-block;margin-top:24px;padding:12px 24px;border-radius:10px;background:#d4b878;color:#14161a;font-weight:600;text-decoration:none}
-a:hover,a:focus-visible{background:#e6cd92}
-</style>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
 </head>
 <body>
-<main>
-<img src="banner.jpg" width="1800" height="700" alt="Villain Wear: one face with two looks, outfits, a tattoo and a fox suit">
-<h1>Villain Fit</h1>
-<p>A character creator in your browser, made for Villain Wear. It is being built now.</p>
-<a href="https://github.com/Villain-GH/Villain-Wear">Get Villain Wear</a>
+<section id="start">
+  <div class="card">
+    <h1>Villain Fit</h1>
+    <p>Dress your character here, then load it in the game.</p>
+    <button id="choose" class="main">Choose your game folder</button>
+    <p class="or">or drop the folder here</p>
+    <p id="say" role="status"></p>
+    <p class="small">Your files stay on your PC. This site uploads nothing and saves nothing.</p>
+    <p class="small"><a href="https://github.com/Villain-GH/Villain-Wear">Get Villain Wear</a> · <a href="https://github.com/Villain-GH/Villain-Fit">Source</a></p>
+  </div>
+  <input id="folder" type="file" webkitdirectory hidden>
+</section>
+<main id="studio" hidden>
+  <div id="stage">
+    <canvas id="view" aria-label="Your character. Drag to turn, scroll to zoom."></canvas>
+    <div id="who" role="group" aria-label="Character"><button data-who="lucia">Lucia</button><button data-who="jason">Jason</button></div>
+    <div id="worn" aria-label="Worn pieces"></div>
+  </div>
+  <aside>
+    <input id="find" type="search" placeholder="Search" aria-label="Search pieces" autocomplete="off">
+    <nav id="tabs" aria-label="Categories"></nav>
+    <div id="list"></div>
+    <footer><button id="load">Load</button><button id="save" class="main">Save character</button><input id="file" type="file" accept=".txt" hidden></footer>
+  </aside>
 </main>
+<div id="note" role="status"></div>
 </body>
 </html>
