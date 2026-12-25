@@ -1,0 +1,9 @@
+// A piece's colour from its name: the site has no textures of the game.
+const C = { black: '1d1d20', white: 'e9e7e1', gray: '85868a', grey: '85868a', silver: 'a9adb3', charcoal: '3a3b40', red: 'b3262b', burgundy: '5e1526', maroon: '5a1a20', crimson: '98182c', pink: 'e58fb0', magenta: 'c2327f', fuchsia: 'c8327f', rose: 'cf8088', coral: 'ee7a62', orange: 'dd7228', rust: '9c4a26', peach: 'f0b394', yellow: 'e6c545', gold: 'c49a45', mustard: 'c0922c', green: '3f7d49', lime: 'a4cc46', mint: 'a5d9bd', olive: '66683a', sage: '95a285', emerald: '12734f', teal: '1f7076', turquoise: '41b3b3', aqua: '73c7cd', cyan: '4fc0d8', blue: '3664a6', navy: '1f2a48', indigo: '3a4a70', denim: '4f6788', cobalt: '2450a6', purple: '69448c', violet: '7a53a6', lavender: 'b6a4d6', lilac: 'c3aeda', plum: '5b2b51', brown: '6b4730', chestnut: '6f3d26', walnut: '5c3f2c', tan: 'bd9668', beige: 'd3bf9f', cream: 'ece1c6', ivory: 'efe8d5', sand: 'cdb68c', khaki: 'a89566', camel: 'b98a55', camo: '66694a', tortoiseshell: '6a4022', leopard: 'b98c56', blonde: 'd1ac6b', blond: 'd1ac6b', auburn: '6e3320', copper: 'a65f38', ginger: 'b05a2a', clear: 'c9d3d6' };
+const mix = (a, b, t) => a.map((x, i) => x * (1 - t) + b[i] * t), lin = h => [0, 2, 4].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
+export function colour(item, slot) {
+  const words = (item.variant || item.name).toLowerCase().match(/[a-z]+/g) ?? [], at = words.findIndex(w => C[w]);
+  if (at < 0) return lin(slot === 'hair' || slot === 'beard' ? '35231a' : /jeans|denim/i.test(item.name) ? '4f6788' : '8d8a92');
+  const c = lin(C[words[at]]), how = words.slice(0, at); return how.includes('light') || how.includes('pale') || how.includes('baby') ? mix(c, [1, 1, 1], .35) : how.includes('dark') || how.includes('deep') ? mix(c, [0, 0, 0], .45) : c;
+}
+export const css = c => `rgb(${c.map(x => Math.round(255 * x ** (1 / 2.2))).join()})`;

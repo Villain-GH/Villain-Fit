@@ -1,3 +1,2 @@
-/tools/
-/site/
-/frames/
+/tools/serve.pid
+__pycache__/

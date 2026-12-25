@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#3a3f52;display:grid;grid-template-columns:repeat(6,1fr);color:#fff;font:12px sans-serif}div{height:460px;position:relative}canvas{width:100%;height:430px}</style><script type=module>
+import {loadModel} from './decode.js'; import {View} from './view.js';
+const D=await(await fetch('data/models.json')).json(), src={size:D.size,read:async(a,n)=>(await fetch('packs.rpf',{headers:{Range:`bytes=${a}-${a+n-1}`}})).arrayBuffer()}, by=Object.fromEntries(D.models.map(m=>[m[0],m]));
+const S=JSON.parse(decodeURIComponent(location.hash.slice(1)));
+for(const [t,L,z0,z1,yaw] of S){const d=document.createElement('div'),c=document.createElement('canvas');d.append(c,t);document.body.append(d);try{const v=new View(c);v.yaw=yaw??.35;const pre=v.gl; let k=0,B=[9,-9];for(const [n,col] of L){const m=await loadModel(src,by[n]);v.set(k++,m,col);B=[Math.min(B[0],m.box[0][2]),Math.max(B[1],m.box[1][2])]}v.frame(z0??B[0],z1??B[1]);v.now();const i=new Image();i.src=c.toDataURL();i.style='width:100%;height:430px';await i.decode();c.replaceWith(i);v.gl.getExtension('WEBGL_lose_context').loseContext();d.append(' '+B.map(x=>x.toFixed(2)))}catch(e){d.append(' ERR '+(e.message||e))}}
+document.title='done';
+</script>
