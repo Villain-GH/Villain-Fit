@@ -1,6 +1,6 @@
 """Local test server: the site, and /packs.rpf by byte range from this PC only (127.0.0.1)."""
 import http.server, os, re, sys
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../site'); RPF = '/mnt/game/Games/Goose/packs.rpf'
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../docs'); RPF = '/mnt/game/Games/Goose/packs.rpf'
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s, *a): super().__init__(*a, directory=ROOT)
     def log_message(s, *a): pass

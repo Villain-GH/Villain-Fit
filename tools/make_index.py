@@ -1,10 +1,10 @@
-"""Writes site/data/models.json: where each model lies in the player's own packs.rpf. Numbers and names only, no game data.
+"""Writes docs/data/models.json: where each model lies in the player's own packs.rpf. Numbers and names only, no game data.
 usage: python3 tools/make_index.py   (reads the unpacked dump's index and our offline decoder in ~/larp-test, read only)"""
 import collections, json, os, re, struct, sys, zlib
 from multiprocessing import get_context
 sys.path.insert(0, os.path.expanduser('~/larp-test/cac-menu/tools/meshrender'))
 import drawable as d, gamedata as g
-RPF = '/mnt/game/Games/Goose/packs.rpf'; ARCH = 'packs.rpf'; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../site/data/models.json')
+RPF = '/mnt/game/Games/Goose/packs.rpf'; ARCH = 'packs.rpf'; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../docs/data/models.json')
 CAT = os.path.expanduser('~/vw-wt/keys-0.2.3-beta.3/mods/villain-wear/data/catalog-wear.tsv')
 # body parts: whole upper and lower body, and the cuts the game has for clothes; never the add-on's parts
 BODY = re.compile(r'^((hand|feet)_(fr1|mr1)_000_(?!.*tattooprojection)(?!.*_fp$)|player_story000_0[01]_(head|lashes|brows)|(lashesopen|lashesnatural|eyes|eyesgeneric)_(fr1|mr1)|mannequin)')
