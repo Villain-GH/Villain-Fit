@@ -8,7 +8,7 @@ RPF = '/mnt/game/Games/Goose/packs.rpf'; ARCH = 'packs.rpf'; OUT = os.path.join(
 CAT = os.path.expanduser('~/vw-wt/keys-0.2.3-beta.3/mods/villain-wear/data/catalog-wear.tsv')
 # body parts: whole upper and lower body, and the cuts the game has for clothes; never the add-on's parts
 BODY = re.compile(r'^((hand|feet)_(fr1|mr1)_000_(?!.*tattooprojection)(?!.*_fp$)|player_story000_0[01]_(head|lashes|brows)|(lashesopen|lashesnatural|eyes|eyesgeneric)_(fr1|mr1)|mannequin)')
-NEVER = re.compile(r'genital|nipple|piercingsmulti|hiddenpoly|bondage')
+NEVER = re.compile(r'genital|nipple|tapepasties|piercingsmulti|hiddenpoly|bondage')
 ents = []
 def load():
     with open(os.path.join(g.G.RPF9, ARCH, 'index.jsonl')) as fh:
