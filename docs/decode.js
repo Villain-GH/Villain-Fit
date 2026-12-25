@@ -6,7 +6,7 @@ export class FileSource {
   constructor(file) { this.file = file; this.size = file.size; }
   async read(at, len) { return this.file.slice(at, at + len).arrayBuffer(); }
 }
-async function inflate(bytes, len) {
+export async function inflate(bytes, len) {
   const out = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
   need(out.byteLength === len, 'the file is not the version this site knows');
   return new Uint8Array(out);

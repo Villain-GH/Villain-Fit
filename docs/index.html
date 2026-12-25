@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Villain Fit</title>
 <meta name="description" content="A character creator in your browser, made for Villain Wear.">
@@ -16,31 +16,20 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<section id="start">
+<canvas id="view" aria-label="Your character. Drag to turn, scroll to zoom."></canvas>
+<canvas id="menu" aria-label="The Villain Wear menu"></canvas>
+<section id="start" hidden>
   <div class="card">
     <h1>Villain Fit</h1>
-    <p>Dress your character here, then load it in the game.</p>
+    <p>This is the Villain Wear menu. To see your character here, choose your game folder.</p>
     <button id="choose" class="main">Choose your game folder</button>
     <p class="or">or drop the folder here</p>
     <p id="say" role="status"></p>
     <p class="small">Your files stay on your PC. This site uploads nothing and saves nothing.</p>
     <p class="small"><a href="https://github.com/Villain-GH/Villain-Wear">Get Villain Wear</a> · <a href="https://github.com/Villain-GH/Villain-Fit">Source</a></p>
   </div>
-  <input id="folder" type="file" webkitdirectory hidden>
 </section>
-<main id="studio" hidden>
-  <div id="stage">
-    <canvas id="view" aria-label="Your character. Drag to turn, scroll to zoom."></canvas>
-    <div id="who" role="group" aria-label="Character"><button data-who="lucia">Lucia</button><button data-who="jason">Jason</button></div>
-    <div id="worn" aria-label="Worn pieces"></div>
-  </div>
-  <aside>
-    <input id="find" type="search" placeholder="Search" aria-label="Search pieces" autocomplete="off">
-    <nav id="tabs" aria-label="Categories"></nav>
-    <div id="list"></div>
-    <footer><button id="load">Load</button><button id="save" class="main">Save character</button><input id="file" type="file" accept=".txt" hidden></footer>
-  </aside>
-</main>
-<div id="note" role="status"></div>
+<p id="missing" role="status"></p>
+<input id="folder" type="file" webkitdirectory hidden><input id="file" type="file" accept=".txt" hidden>
 </body>
 </html>

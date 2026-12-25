@@ -13,6 +13,6 @@ const cmd = (method, params = {}) => new Promise(r => { wants.set(++id, r); ws.s
 const run = async s => { const r = await cmd('Runtime.evaluate', { expression: s, awaitPromise: true, returnByValue: true }); return r.exceptionDetails ? 'ERR ' + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text) : r.result?.value; };
 await cmd('Runtime.enable'); await cmd('Log.enable'); await cmd('Page.enable'); await cmd('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: 1, mobile: false });
 await cmd('Page.navigate', { url }); let n = 0; while (await run("document.title === 'done' || (document.title === 'Villain Fit' && document.readyState === 'complete')") !== true && n++ < 600) await wait(100);
-if (drop) { const data = { items: [], files: [drop], dragOperationsMask: 1 }; for (const type of ['dragEnter', 'dragOver', 'drop']) await cmd('Input.dispatchDragEvent', { type, x: w / 2, y: h / 2, data }); await wait(2500); }
+if (drop) { const data = { items: [], files: [drop], dragOperationsMask: 1 }; for (const type of ['dragEnter', 'dragOver', 'drop']) await cmd('Input.dispatchDragEvent', { type, x: w / 2, y: h / 2, data }); await wait(300); }
 if (js) console.log('script:', JSON.stringify(await run(readFileSync(js, 'utf8'))));
 const s = await cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(out, Buffer.from(s.data, 'base64')); console.log('saved', out, (Date.now() - t0) / 1000 + ' s'); end(0);
