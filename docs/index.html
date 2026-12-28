@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Villain Fit</title>
 <meta name="description" content="A character creator in your browser, made for Villain Wear.">
@@ -47,7 +47,8 @@
   </ul>
   <p class="small">One face only. A plain ID or passport style photo is the best. Glasses with clear lenses are fine, a smile is fine, a neutral face reads best.</p>
   <h3>3. Choose the photo</h3>
-  <div id="drop"><button id="pick" class="main">Choose a photo</button><span>or drop a picture here</span></div>
+  <div id="drop"><button id="pick" class="main">Choose a photo</button><button id="vidpick" class="side">Choose a video</button><button id="camgo" class="side">Use the camera</button><span>or drop a picture, several, or a video here. Turning your head a little each way helps: the page sees the jaw and nose from the side too.</span></div>
+  <div id="cam" hidden><video id="camv" playsinline muted></video><p id="camsay" role="status"></p><div class="row"><button id="camstop" class="main">Done</button><button id="camx" class="side">Cancel</button></div></div>
   <label class="chk"><input type="checkbox" id="dmatch" checked> Match the skin tone and the hair colour to the photo too</label>
   <p id="dsay" role="status"></p>
   <div id="dres" hidden><canvas id="dface" width="120" height="150" aria-label="The face found in your photo"></canvas><div><p id="dsum"></p><p id="deyes"><span id="deye" class="sw"></span> <span id="deyet"></span></p><p id="dskinp"><span id="dskin" class="sw"></span> <span id="dskint"></span></p><p id="dhairp"><span id="dhair" class="sw"></span> <span id="dhairt"></span></p></div></div>
@@ -58,6 +59,6 @@
   <div id="out" hidden><input id="cname" type="text" value="My face" maxlength="40" aria-label="Character name"><button id="save" class="side">Save into the game</button><button id="dl" class="side">Download file</button><button id="forget" class="side" hidden>Forget folder</button><button id="skinf" class="side" hidden>Skin tone file</button></div>
   <div class="line"><span id="who" role="group" aria-label="Character"><button class="side" data-who="lucia" aria-pressed="true">Lucia</button><button class="side" data-who="jason" aria-pressed="false">Jason</button></span><button id="photo" class="side">Face from a photo</button></div>
 </aside>
-<input id="folder" type="file" webkitdirectory hidden><input id="photofile" type="file" accept="image/*" hidden><input id="file" type="file" accept=".txt" hidden>
+<input id="folder" type="file" webkitdirectory hidden><input id="photofile" type="file" accept="image/*" multiple hidden><input id="videofile" type="file" accept="video/*" hidden><input id="file" type="file" accept=".txt" hidden>
 </body>
 </html>

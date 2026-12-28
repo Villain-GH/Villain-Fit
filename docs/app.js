@@ -25,13 +25,15 @@ $('photo').onclick = () => $('tips').showModal();
 $('tipsx').onclick = () => $('tips').close();
 $('duse').onclick = () => $('tips').close();
 $('pick').onclick = () => { $('photofile').value = ''; $('photofile').click(); };
-$('photofile').onchange = () => { const f = $('photofile').files[0]; if (f) readPhoto(f); };
+$('photofile').onchange = () => { const fs = [...$('photofile').files]; if (fs.length) readPhoto(fs); };
+$('vidpick').onclick = () => { $('videofile').value = ''; $('videofile').click(); };
+$('videofile').onchange = () => { const f = $('videofile').files[0]; if (f) readPhoto([f]); };
 $('tips').addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); });
-$('tips').addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); over = 0; document.body.classList.remove('drop'); const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/')); if (f) readPhoto(f); else dsay('That is not a picture. Drop a photo of a face.'); });
+$('tips').addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); over = 0; document.body.classList.remove('drop'); const fs = [...e.dataTransfer.files], vid = fs.find(f => f.type.startsWith('video/')), imgs = fs.filter(f => f.type.startsWith('image/')); if (vid) readPhoto([vid]); else if (imgs.length) readPhoto(imgs); else dsay('That is not a picture or a video. Drop a photo of a face.'); });
 async function readPhoto(f) {
   dsay('Reading the face...'); faceSay('Reading the face...'); $('dres').hidden = true; $('duse').hidden = true;
   try {
-    const { read } = await import('./face.js'), r = await read(f), name = who() === 'jason' ? 'Jason' : 'Lucia';
+    const { readAny } = await import('./face.js'), r = await readAny(f, dsay), name = who() === 'jason' ? 'Jason' : 'Lucia';
     // With the game folder open the sliders are fitted to the photo by comparing landmarks on the photo and on the render; without it, a rougher guess from the proportions.
     let fitted = null; if (figure.ready() && r.pts) { dsay('Fitting the face...'); try { fitted = await (await import('./fit.js')).fit(r, (b, t) => menu.deform(b, t), dsay); } catch (e) { fitted = null; } }
     const sliders = fitted ? fitted.values : r.all, n = Object.keys(sliders).length;
@@ -43,13 +45,39 @@ async function readPhoto(f) {
     $('dskinp').hidden = !skinSay; $('dskint').textContent = skinSay; $('dhairp').hidden = !hairSay; $('dhairt').textContent = hairSay; $('skinf').hidden = !skinSay;
     const seen = figure.ready(); if (seen) { await show(); view.yaw = 0; view.pitch = .02; view.frame(...HEAD); }
     $('dface').getContext('2d').drawImage(r.preview, 0, 0, 120, 150);
-    $('dsum').textContent = `${n} face slider${n === 1 ? '' : 's'} set for ${name}.` + (fitted ? ` The shape of the head differs from your face by ${fitted.after}% of its width, from ${fitted.before}% before the fit.` : ' A rough guess from the proportions: choose your game folder for a fit.');
+    $('dsum').textContent = `${n} face slider${n === 1 ? '' : 's'} set for ${name}.` + (fitted ? ` ${fitted.frames > 1 ? `Fitted to ${fitted.frames} angles, depth included. ` : ''}The shape of the head differs from your face by ${fitted.after}% of its width, from ${fitted.before}% before the fit.` : ' A rough guess from the proportions: choose your game folder for a fit.');
     $('deye').hidden = $('deyet').hidden = !r.eye; if (r.eye) { $('deye').style.background = '#' + r.eye; $('deyet').textContent = 'Eye colour'; }
-    $('dres').hidden = false; $('duse').hidden = false; $('pick').textContent = 'Choose another photo'; $('duse').scrollIntoView({ block: 'nearest' });
+    $('dres').hidden = false; $('duse').hidden = false; $('pick').textContent = 'Choose another photo'; $('cam').hidden = true; $('drop').hidden = false; $('duse').scrollIntoView({ block: 'nearest' });
     const gameOnly = Object.keys(sliders).filter(k => ['iris_s', 'pupil_s', 'teeth_s'].includes(k)); dsay((seen ? (figure.faceNote || (gameOnly.length ? `The head on the page shows every slider except ${gameOnly.join(', ')}, which ${gameOnly.length === 1 ? 'shows' : 'show'} in the game only.` : 'The head on the page shows every slider.')) : 'Choose your game folder to see the head.') + ' Adjust them in the Face and Eyes tabs, then save.');
     faceSay(`Face from your photo for ${name}: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''}. Adjust them in the Face tab, then save.` + (saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'));
-  } catch (e) { dsay(e.message || 'The face could not be read.'); faceSay(e.message || 'The face could not be read.'); }
+  } catch (e) { $('cam').hidden = true; $('drop').hidden = false; dsay(e.message || 'The face could not be read.'); faceSay(e.message || 'The face could not be read.'); }
 }
+// The camera: a few seconds of looking at the lens and turning the head a little each way. Frames are kept one per angle, and the same reading as for photos follows.
+let camStop = null;
+$('tips').addEventListener('close', () => camStop?.());
+$('camgo').onclick = async () => {
+  if (!navigator.mediaDevices?.getUserMedia) return dsay('This browser cannot use a camera from a page (it needs https).');
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); } catch { return dsay('The camera could not be opened. Allow it for this site, or choose a photo or a video instead.'); }
+  const face = await import('./face.js'), v = $('camv'), got = new Map(), seen = { a: false, b: false, up: false, down: false }; let base = null, tick = 0, done = false, busy = false;
+  v.srcObject = stream; await v.play(); $('cam').hidden = false; $('drop').hidden = true; $('dres').hidden = true; $('duse').hidden = true; dsay('');
+  const grab = () => { const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, c.width, c.height); return c; };
+  const finish = async go => {
+    if (done) return; done = true; clearInterval(tick); stream.getTracks().forEach(t => t.stop()); v.srcObject = null; camStop = null;
+    if (go && got.size) readPhoto([...got.values()]); else { $('cam').hidden = true; $('drop').hidden = false; dsay(go ? 'No face was seen. Try again with the face in the middle of the picture.' : ''); }
+  };
+  camStop = () => finish(false); $('camstop').onclick = () => finish(true); $('camx').onclick = () => finish(false);
+  const t0 = performance.now(), deg = r => r * 180 / Math.PI;
+  tick = setInterval(async () => {
+    if (done || busy || v.readyState < 2) return; busy = true; const c = grab(), L = await face.landmarksOf(c), p = face.pose; busy = false; if (done) return;
+    if (L && p && face.seen === 1) {
+      base ??= p; const dy = deg(p.yaw - base.yaw), dp = deg(p.pitch - base.pitch), key = `${Math.round(dy / 9)}|${Math.round(dp / 7)}`; if (!got.has(key) && got.size < 30) got.set(key, c);
+      if (dy < -12) seen.a = true; if (dy > 12) seen.b = true; if (dp < -7) seen.up = true; if (dp > 7) seen.down = true;
+    }
+    const tick2 = t => t ? '✓' : '·';
+    $('camsay').textContent = !L ? 'Put your face in the middle of the picture.' : !(seen.a || seen.b) ? 'Look at the camera, then turn your head slowly to one side.' : `Keep turning slowly: one side ${tick2(seen.a)}  the other side ${tick2(seen.b)}  chin up ${tick2(seen.up)}  chin down ${tick2(seen.down)}. Press Done when you have had enough.`;
+    if ((seen.a && seen.b && seen.up && seen.down) || performance.now() - t0 > 16000) finish(true);
+  }, 160);
+};
 // Lucia or Jason: the menu owns the choice (the file says who it is for); these buttons ask it to switch.
 const who = () => document.querySelector('#who [aria-pressed=true]').dataset.who;
 function showWho(w) { for (const g of [$('who'), $('dwho')]) for (const b of g.children) b.setAttribute('aria-pressed', String(b.dataset.who === w)); }

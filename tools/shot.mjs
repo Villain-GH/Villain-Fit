@@ -2,9 +2,9 @@
 // drops the file or folder [drop] on it if given, waits for document.title "done", runs the script if given (awaited), saves a picture. Prints the page's console.
 import { spawn } from 'node:child_process'; import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os';
 const [url, out, w = 1600, h = 1000, js, drop] = process.argv.slice(2), dir = mkdtempSync(tmpdir() + '/vfit-'), t0 = Date.now();
-const b = spawn('brave-browser', ['--headless=new', '--user-data-dir=' + dir, '--no-first-run', '--remote-debugging-port=0', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-networking', '--disable-component-update', '--disable-brave-update', `--window-size=${w},${h}`, 'about:blank'], { stdio: 'ignore', detached: true });
+const b = spawn('brave-browser', [...(process.env.BRAVE_FLAGS ? process.env.BRAVE_FLAGS.split(' ') : []), '--headless=new', '--user-data-dir=' + dir, '--no-first-run', '--remote-debugging-port=0', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-networking', '--disable-component-update', '--disable-brave-update', `--window-size=${w},${h}`, 'about:blank'], { stdio: 'ignore', detached: true });
 const end = c => { try { process.kill(-b.pid, 'SIGKILL'); } catch {} setTimeout(() => { rmSync(dir, { recursive: true, force: true }); process.exit(c); }, 300); }, wait = ms => new Promise(r => setTimeout(r, ms));
-setTimeout(() => { console.log('timed out'); end(1); }, 80000);
+setTimeout(() => { console.log('timed out'); end(1); }, +(process.env.SHOT_TIMEOUT || 80000));
 const pf = dir + '/DevToolsActivePort'; while (!existsSync(pf) || !readFileSync(pf, 'utf8').includes('\n')) await wait(100);
 const port = readFileSync(pf, 'utf8').split('\n')[0]; let tab; while (!(tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'))) await wait(100);
 const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const wants = new Map();

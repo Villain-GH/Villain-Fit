@@ -170,7 +170,7 @@ let eyesNow = null;
 let shot = null;
 /** Makes the render view now. It has to exist before the landmark finder starts: a view made after it renders nothing the finder can see. */
 export async function prepareShot() { if (!shot) { const { View } = await import('./view.js'), c = document.createElement('canvas'); c.width = 480; c.height = 600; shot = new View(c); } }
-export async function headShot(text, run) {
+export async function headShot(text, run, yaw = 0, pitch = .02) {
   if (!head) return null;
   await prepareShot();
   const old = sculpt, note = faceNote; sculpt = text ? { text, run } : null;
@@ -178,7 +178,7 @@ export async function headShot(text, run) {
     const m = shaped(head.m), [lo, hi] = [head.m.box[0][2], head.m.box[1][2]];
     shot.set('skin0', m, head.skin, { look: head.look, gloss: .05, back: 0 });
     if (eyesNow) shot.set('eyes', eyed(eyesNow.m, faceVals()), [.8, .8, .8], eyesNow.opts);
-    shot.head = headXf(head.m); shot.yaw = 0; shot.pitch = .02; shot.frame(lo + .01, hi + .02); shot.now();   // now(), not draw(): draw() waits for the next frame
+    shot.head = headXf(head.m); shot.yaw = yaw; shot.pitch = pitch; shot.frame(lo + .01, hi + .02); shot.now();   // now(), not draw(): draw() waits for the next frame
   } finally { sculpt = old; faceNote = note; }
   // a plain 2D copy: the landmark finder reads that the way it reads a photo
   const c = shot.flat ??= Object.assign(document.createElement('canvas'), { width: 480, height: 600 }), g = c.getContext('2d'); g.clearRect(0, 0, 480, 600); g.drawImage(shot.canvas, 0, 0); return c;

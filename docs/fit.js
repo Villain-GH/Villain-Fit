@@ -2,20 +2,20 @@
 // render exactly as it does on the photo, lines the two sets up (move, turn, scale: only the shape is compared) and moves the sliders until the shapes agree.
 // Whatever the landmark finder gets wrong, it gets wrong on both pictures, so it cancels. The sliders that matter here are the ones that change the head seen from
 // the front; depth sliders (jaw forward, chin forward, nose bridge, head depth) cannot be seen in a front photo and stay at 0.
-import { landmarksOf } from './face.js';
+import { landmarksOf, pose } from './face.js';
 import { headShot } from './figure.js';
 
-/** Slider, lowest, highest: the ranges of the Face tab. */
-const K = [['head_w', -.15, .10], ['head_h', -.15, .10], ['jaw_s', -.12, .12], ['jaw_wm', -.010, .012], ['jaw_u', -.008, .008], ['chin_s', -.30, .30], ['chin_w', -.30, .30], ['chin_u', -.008, .008],
-  ['cheek_s', -.30, .30], ['cheek_o', -.008, .010], ['cheek_u', -.006, .006], ['nose_w', -.30, .30], ['nose_l', -.006, 0], ['nose_u', -.005, .005], ['lip_f', -.30, .30], ['mouth_w', -.25, .25],
-];
-const SCALE = K.map(([, lo, hi]) => .7 * Math.max(Math.abs(lo), Math.abs(hi)));   // a fit never needs the ends of a slider, and the ends look odd
-const HOLD = Object.fromEntries(K.map(([n]) => [n, /^(jaw|chin|cheek)/.test(n) ? 3 : 1]));   // jaw, chin and cheeks follow the outline, which a beard or a shadow moves: held back harder
-const JAW = new Set([172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 58, 132, 93, 234, 454, 323, 361, 288]);
+/** Slider, lowest, highest: the ranges of the Face tab. The depth sliders can only be seen from more than one angle: they join when there is more than one picture. */
+const K0 = [['head_w', -.15, .10], ['head_h', -.15, .10], ['jaw_s', -.12, .12], ['jaw_wm', -.010, .012], ['jaw_u', -.008, .008], ['chin_s', -.30, .30], ['chin_w', -.30, .30], ['chin_u', -.008, .008],
+  ['cheek_s', -.30, .30], ['cheek_o', -.008, .010], ['cheek_u', -.006, .006], ['nose_w', -.30, .30], ['nose_l', -.006, 0], ['nose_u', -.005, .005], ['lip_f', -.30, .30], ['mouth_w', -.25, .25]];
+const DEPTH = [['jaw_f', -.008, .008], ['chin_f', -.010, .010], ['nose_b', -.005, .005], ['head_d', -.15, .10]];
+const reach = k => .7 * Math.max(Math.abs(k[1]), Math.abs(k[2]));   // a fit never needs the ends of a slider, and the ends look odd
+const holdOf = n => /^(jaw_s|jaw_wm|jaw_u|chin|cheek)/.test(n) ? tune.jaw : 1;   // jaw, chin and cheeks follow the outline, which a beard or a shadow moves: held back harder
+const JAW = new Set([172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 58, 132, 93, 234, 454]);
 const LEFT = 234, RIGHT = 454, BROWS = [105, 66, 107, 336, 296, 334, 70, 63, 300, 293];
-const valueOf = (k, x) => Math.max(K[k][1], Math.min(K[k][2], x * SCALE[k]));
-export const textOf = x => x.map((v, k) => [K[k][0], valueOf(k, v)]).filter(([, v]) => Math.abs(v) > 1e-6).map(([n, v]) => `face ${n} ${v.toFixed(5)}`).join('\n');
-export const valuesOf = x => Object.fromEntries(x.map((v, k) => [K[k][0], +valueOf(k, v).toFixed(5)]));
+const valueOf = (ks, k, x) => Math.max(ks[k][1], Math.min(ks[k][2], x * reach(ks[k])));
+export const textOf = (ks, x) => x.map((v, k) => [ks[k][0], valueOf(ks, k, v)]).filter(([, v]) => Math.abs(v) > 1e-6).map(([n, v]) => `face ${n} ${v.toFixed(5)}`).join('\n');
+export const valuesOf = (ks, x) => Object.fromEntries(x.map((v, k) => [ks[k][0], +valueOf(ks, k, v).toFixed(5)]));
 
 /** Landmarks as [x, y] in units of the face's width, from the left cheek to the right, over the first 468 points (the 10 after them are the irises: where the person looks). */
 export function shape(pts, w, h) {
@@ -46,8 +46,13 @@ function solve(A, b) {
 
 /** `photo`: what face.js `read` gave (landmarks `pts`, picture size `size`); `run`: Menu.deform; `say`: progress text.
  *  Resolves {values, text, before, after} (the two numbers are how far apart the shapes are, in percent of the face's width) or null when the head cannot be seen. */
+/** The average of several pictures' landmark shapes of the same pose, each lined up with the first (the landmark finder's jitter is mostly independent from picture to picture). */
+function meanShape(group) {
+  const shapes = group.map(g => shape(g.pts, ...g.size)), W = weights(shapes[0]), aligned = [shapes[0], ...shapes.slice(1).map(L => align(L, shapes[0], W))];
+  return shapes[0].map((_, i) => [0, 1].map(a => aligned.reduce((t, L) => t + L[i][a], 0) / aligned.length));
+}
 export let why = '', trace = [];
-const LAM = .3;   // how hard the sliders are held near 0, against the mean squared effect of a slider
+export const tune = { lam: .12, jaw: 2 };   // how hard the sliders are held near 0, against the mean squared effect of a slider, and how much harder the jaw, chin and cheeks are
 /** Minimises |r - J d|^2 + lam |x + d|^2 with every x + d in [-1, 1]: cyclic coordinate descent on the quadratic model. Returns the new x. */
 function bounded(J, r, x, lam, hold) {
   const K = x.length, z = [...x], rr = [...r], dg = J.map(c => c.reduce((t, v) => t + v * v, 0));
@@ -61,21 +66,40 @@ function bounded(J, r, x, lam, hold) {
   }
   return z;
 }
+const line = pts => { if (pts.length < 2) return null; const n = pts.length, mx = pts.reduce((t, p) => t + p[0], 0) / n, my = pts.reduce((t, p) => t + p[1], 0) / n, vx = pts.reduce((t, p) => t + (p[0] - mx) ** 2, 0); return vx ? { a: pts.reduce((t, p) => t + (p[0] - mx) * (p[1] - my), 0) / vx, b: 0, mx, my } : null; };
+/** How the render camera's yaw and pitch show up in the finder's own pose numbers, measured on renders, so that a picture turned by some amount can be matched by a render turned by the same. */
+async function calibrate(run) {
+  const yaw = [], pitch = [];
+  for (const t of [-.6, 0, .6]) if (await landmarksOf(await headShot('', run, t, .02)) && pose) yaw.push([t, pose.yaw]);
+  for (const t of [-.3, 0, .3]) if (await landmarksOf(await headShot('', run, 0, .02 + t)) && pose) pitch.push([.02 + t, pose.pitch]);
+  return { yaw: line(yaw), pitch: line(pitch) };
+}
+const viewFor = (cal, p) => ({ yaw: cal.yaw && Math.abs(cal.yaw.a) > .2 ? Math.max(-.9, Math.min(.9, cal.yaw.mx + (p.yaw - cal.yaw.my) / cal.yaw.a)) : 0, pitch: cal.pitch && Math.abs(cal.pitch.a) > .2 ? Math.max(-.5, Math.min(.5, cal.pitch.mx + (p.pitch - cal.pitch.my) / cal.pitch.a)) : .02 });
+
+/** `photo`: what face.js gave (landmarks `pts`, picture size `size`, and `frames` when there were several angles); `run`: Menu.deform; `say`: progress text.
+ *  Resolves {values, text, before, after, frames} (the two numbers are how far apart the shapes are, in percent of the face's width) or null when the head cannot be seen. */
 export async function fit(photo, run, say = () => {}) {
   why = ''; trace = [];
-  const P = shape(photo.pts, ...photo.size), W = weights(P), look = async x => { const L = await landmarksOf(await headShot(textOf(x), run)); return L && shape(L, 480, 600); };
-  let x = Array(K.length).fill(0), L = await look(x); if (!L) { why = 'no face on the baseline render'; return null; }
-  let r = residual(P, L, W), before = norm(r), best = { x: [...x], e: before };
+  const many = photo.frames?.length > 1, ks = many ? [...K0, ...DEPTH] : K0, cal = many ? await calibrate(run) : null;
+  const frames = (many || photo.frames?.length === 1 ? photo.frames : [{ pts: photo.pts, size: photo.size, pose: null }]).map(f => { const P = f.group?.length > 1 ? meanShape(f.group) : shape(f.pts, ...f.size); return { P, W: weights(P), view: f.pose && cal ? viewFor(cal, f.pose) : { yaw: 0, pitch: .02 } }; });
+  const looks = async x => { const t = textOf(ks, x), out = []; for (const f of frames) { const L = await landmarksOf(await headShot(t, run, f.view.yaw, f.view.pitch)); if (!L) return null; out.push(shape(L, 480, 600)); } return out; };
+  const resid = Ls => Ls.flatMap((L, i) => residual(frames[i].P, L, frames[i].W)), count = frames.length * 468;
+  const err = r => Math.sqrt(r.reduce((t, v) => t + v * v, 0) / count), hold = ks.map(([n]) => holdOf(n));
+  let x = Array(ks.length).fill(0), Ls = await looks(x); if (!Ls) { why = 'no face on the baseline render'; return null; }
+  let r = resid(Ls), before = err(r), best = { x: [...x], e: before };
   for (let outer = 0; outer < 3; outer++) {
     say(`Fitting the face... round ${outer + 1} of 3`);
-    // central differences, so the picture-to-picture noise of the landmark finder averages out
-    const J = []; for (let k = 0; k < K.length; k++) {
-      const up = [...x], dn = [...x]; up[k] = Math.min(1, x[k] + .6); dn[k] = Math.max(-1, x[k] - .6); const Lu = await look(up), Ld = await look(dn); if (!Lu || !Ld) { why = `no face on the render for ${K[k][0]}`; return null; }
-      const ru = residual(P, Lu, W), rd = residual(P, Ld, W), h = up[k] - dn[k]; J.push(rd.map((v, i) => (v - ru[i]) / h));
+    const J = []; for (let k = 0; k < ks.length; k++) {
+      if (many) { // forward differences: more pictures, so more renders for each slider
+        const up = [...x]; up[k] = x[k] > .4 ? x[k] - .6 : x[k] + .6; const Lu = await looks(up); if (!Lu) { why = `no face on the render for ${ks[k][0]}`; return null; } const ru = resid(Lu), h = up[k] - x[k]; J.push(r.map((v, i) => (v - ru[i]) / h));
+      } else { // central differences, so the picture-to-picture noise of the landmark finder averages out
+        const up = [...x], dn = [...x]; up[k] = Math.min(1, x[k] + .6); dn[k] = Math.max(-1, x[k] - .6); const Lu = await looks(up), Ld = await looks(dn); if (!Lu || !Ld) { why = `no face on the render for ${ks[k][0]}`; return null; }
+        const ru = resid(Lu), rd = resid(Ld), h = up[k] - dn[k]; J.push(rd.map((v, i) => (v - ru[i]) / h));
+      }
     }
-    const mean = J.reduce((t, c) => t + c.reduce((a, v) => a + v * v, 0), 0) / K.length, z = bounded(J, r, x, LAM * mean, K.map(([n]) => HOLD[n]));
-    trace.push({ outer, e: +norm(r).toFixed(5), x: z.map(v => +v.toFixed(2)) });
-    x = x.map((v, k) => v + .7 * (z[k] - v)); L = await look(x); if (!L) break; r = residual(P, L, W); const e = norm(r); if (e < best.e) best = { x: [...x], e };
+    const mean = J.reduce((t, c) => t + c.reduce((a, v) => a + v * v, 0), 0) / ks.length, z = bounded(J, r, x, tune.lam * mean, hold);
+    trace.push({ outer, e: +err(r).toFixed(5), x: z.map(v => +v.toFixed(2)) });
+    x = x.map((v, k) => v + .7 * (z[k] - v)); Ls = await looks(x); if (!Ls) break; r = resid(Ls); const e = err(r); if (e < best.e) best = { x: [...x], e };
   }
-  return { values: valuesOf(best.x), text: textOf(best.x), before: +(100 * before).toFixed(2), after: +(100 * best.e).toFixed(2) };
+  return { values: valuesOf(ks, best.x), text: textOf(ks, best.x), before: +(100 * before).toFixed(2), after: +(100 * best.e).toFixed(2), frames: frames.length };
 }
