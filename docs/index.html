@@ -31,8 +31,11 @@
 </section>
 <p id="missing" role="status"></p>
 <dialog id="tips" aria-labelledby="tipsh">
-  <h2 id="tipsh">A photo that works</h2>
-  <p>The page reads the shape of the face from one picture. It never leaves your PC.</p>
+  <h2 id="tipsh">Face from a photo</h2>
+  <p>The page reads the shape of the face from one picture. The picture stays on your PC.</p>
+  <h3>1. Who is it for?</h3>
+  <div id="dwho" class="seg" role="group" aria-label="Character"><button class="side" data-who="lucia" aria-pressed="true">Lucia</button><button class="side" data-who="jason" aria-pressed="false">Jason</button></div>
+  <h3>2. A photo that works</h3>
   <figure class="good"><img src="tips/good.svg" alt="A face looking straight at the camera, evenly lit, nothing in front of it" width="160" height="200"><figcaption>Straight at the camera, even light, whole head in view</figcaption></figure>
   <ul class="no">
     <li><img src="tips/turned.svg" alt="A face turned to the side" width="160" height="200"><span>Turned to the side</span></li>
@@ -43,7 +46,11 @@
     <li><img src="tips/far.svg" alt="A face far away, small in the picture" width="160" height="200"><span>Too far away</span></li>
   </ul>
   <p class="small">One face only. A plain ID or passport style photo is the best. Glasses with clear lenses are fine, a smile is fine, a neutral face reads best.</p>
-  <div class="row"><button id="pick" class="main">Choose a photo</button><button id="tipsx" class="side">Cancel</button></div>
+  <h3>3. Choose the photo</h3>
+  <div id="drop"><button id="pick" class="main">Choose a photo</button><span>or drop a picture here</span></div>
+  <p id="dsay" role="status"></p>
+  <div id="dres" hidden><canvas id="dface" width="120" height="150" aria-label="The face found in your photo"></canvas><div><p id="dsum"></p><p id="deyes"><span id="deye" class="sw"></span> <span id="deyet"></span></p></div></div>
+  <div class="row"><button id="duse" class="main" hidden>Use this face</button><button id="tipsx" class="side">Close</button></div>
 </dialog>
 <aside id="face">
   <p id="faceSay" role="status"></p>

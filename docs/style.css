@@ -19,13 +19,19 @@ h1{font-size:36px;letter-spacing:.03em}
 #tips{margin:auto;max-width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:22px;border:2px solid #d4b87855;border-radius:18px;background:#1b1824;color:var(--text)}
 #tips::backdrop{background:#000a}
 #tips h2{font-size:22px;margin-bottom:4px}#tips p{color:var(--dim);font-size:14px}
-#tips figure{margin:14px auto;width:200px;text-align:center}
+#tips figure{margin:8px auto;width:130px;text-align:center}
 #tips img{display:block;width:100%;height:auto;border-radius:10px;border:3px solid #444}
 #tips .good img{border-color:#5fbf7a}#tips .no img{border-color:#c75a5a}
 #tips figcaption,#tips li span{display:block;margin-top:6px;font-size:13px;color:var(--text)}
-#tips ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:10px}
+#tips ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:10px}
 #tips li{text-align:center}
 #tips .row{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:14px}#tips .row .main{margin:0}
 #face .line,#out{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#who{display:flex}#who .side{border-radius:0}#who .side:first-child{border-radius:8px 0 0 8px}#who .side:last-child{border-radius:0 8px 8px 0;border-left:0}
 #who .side[aria-pressed=true]{background:var(--gold);color:#1b1824}
 #cname{pointer-events:auto;font:14px system-ui,sans-serif;border:1px solid #d4b87899;border-radius:8px;background:#1b1824e6;color:var(--text);padding:9px 12px;width:170px}
+#tips h3{font-size:15px;margin:14px 0 6px;color:var(--gold)}
+.seg{display:flex}.seg .side{flex:1;border-radius:0}.seg .side:first-child{border-radius:8px 0 0 8px}.seg .side:last-child{border-radius:0 8px 8px 0;border-left:0}.seg .side[aria-pressed=true]{background:var(--gold);color:#1b1824}
+#drop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:2px dashed #d4b87866;border-radius:12px;padding:12px 16px;color:var(--dim);font-size:14px}#drop .main{margin:0}
+#tips #dsay{margin:8px 0 0;min-height:1.2em}
+#dres{display:flex;gap:14px;align-items:center;margin-top:10px}#dres[hidden]{display:none}#dface{width:96px;height:120px;border-radius:10px;border:3px solid #5fbf7a;background:#000}#dres p{margin:4px 0}
+.sw{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid #fff6;vertical-align:middle}

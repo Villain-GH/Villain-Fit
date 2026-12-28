@@ -9,7 +9,7 @@ const on = { // what the menu tells the page
   colours(c) { figure.setColours(c); if (view && figure.ready()) figure.recolour(view); },
   tab(i) { view?.frame(...(NEAR[i] ?? WHOLE)); },
   face(text) { setFaceNow(text); },
-  file(name, text) { download(name, faceNow || looked ? put(text, faceObj(faceNow), looked?.eye, true) : text); },
+  file(name, text) { download(name, faceNow || looked ? put(text, faceObj(faceNow), eyeNow(), true) : text); },
   pick() { $('file').value = ''; $('file').click(); },
 };
 const started = (async () => { const first = await figure.tables(); menu = await Menu.open($('menu'), [first.lucia, first.jason], on); await new Promise(requestAnimationFrame); place(); $('start').hidden = false; for (const b of $('who').children) b.disabled = false; addEventListener('resize', () => requestAnimationFrame(place)); })().catch(e => { $('start').hidden = false; say('The menu did not start: ' + e.message); });
@@ -19,30 +19,40 @@ $('choose').onclick = async () => { try { start(await choose($('folder'))); } ca
 $('file').onchange = async () => $('file').files[0] && menu.read(await $('file').files[0].text());
 let over = 0; addEventListener('dragenter', () => { over++; document.body.classList.add('drop'); }); addEventListener('dragleave', () => { if (!--over) document.body.classList.remove('drop'); }); addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', async e => { e.preventDefault(); over = 0; document.body.classList.remove('drop'); const d = await dropped(e.dataTransfer); if (d.text !== undefined) { await started; menu.read(d.text); } else if (!figure.ready()) start(d.game ? d : null); });
-// A face from a photo: read here, on this PC. The next Export of a character carries its sliders and eye colour.
-const faceSay = t => $('faceSay').textContent = t;
+// A face from a photo: read here, on this PC. The dialog has the whole flow: who it is for, what a good photo is, the photo, and what was found.
+const faceSay = t => $('faceSay').textContent = t, dsay = t => $('dsay').textContent = t;
 $('photo').onclick = () => $('tips').showModal();
 $('tipsx').onclick = () => $('tips').close();
-$('pick').onclick = () => { $('tips').close(); $('photofile').value = ''; $('photofile').click(); };
-$('photofile').onchange = async () => {
-  const f = $('photofile').files[0]; if (!f) return; faceSay('Reading the face...');
+$('duse').onclick = () => $('tips').close();
+$('pick').onclick = () => { $('photofile').value = ''; $('photofile').click(); };
+$('photofile').onchange = () => { const f = $('photofile').files[0]; if (f) readPhoto(f); };
+$('tips').addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); });
+$('tips').addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); over = 0; document.body.classList.remove('drop'); const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/')); if (f) readPhoto(f); else dsay('That is not a picture. Drop a photo of a face.'); });
+async function readPhoto(f) {
+  dsay('Reading the face...'); faceSay('Reading the face...'); $('dres').hidden = true; $('duse').hidden = true;
   try {
-    const { read } = await import('./face.js'), r = await read(f), n = Object.keys(r.all).length;
-    looked = r; setFaceNow(menu.faceLoad(lines(r.all, null).join('\n')));
+    const { read } = await import('./face.js'), r = await read(f), n = Object.keys(r.all).length, name = who() === 'jason' ? 'Jason' : 'Lucia';
+    looked = r; setFaceNow(menu.faceLoad(lines(r.all, null).join('\n'))); menu.eyeSet(r.eye);
     const seen = figure.ready(); if (seen) { await show(); view.yaw = 0; view.pitch = .02; view.frame(...HEAD); }
-    faceSay(`Face read for ${who() === 'jason' ? 'Jason' : 'Lucia'}: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''}. ` + (seen ? (figure.faceNote || 'The head shows them.') : 'Choose your game folder to see the head.') + (r.held.length ? ` The head here shows the jaw, chin, cheek, nose, lip and mouth sliders. ${r.held.join(', ')} are set too and show in the game.` : '') + ' Adjust them in the Face tab, then save.' + (saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'));
-  } catch (e) { faceSay(e.message || 'The face could not be read.'); }
-};
+    $('dface').getContext('2d').drawImage(r.preview, 0, 0, 120, 150);
+    $('dsum').textContent = `${n} face slider${n === 1 ? '' : 's'} set for ${name}.`;
+    $('deye').hidden = $('deyet').hidden = !r.eye; if (r.eye) { $('deye').style.background = '#' + r.eye; $('deyet').textContent = 'Eye colour'; }
+    $('dres').hidden = false; $('duse').hidden = false; $('pick').textContent = 'Choose another photo'; $('duse').scrollIntoView({ block: 'nearest' });
+    dsay((seen ? (figure.faceNote || `The head on the page shows the jaw, chin, cheek, nose, lip and mouth sliders. ${r.held.join(', ')} are set too and show in the game.`) : 'Choose your game folder to see the head.') + ' Adjust them in the Face and Eyes tabs, then save.');
+    faceSay(`Face from your photo for ${name}: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''}. Adjust them in the Face tab, then save.` + (saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'));
+  } catch (e) { dsay(e.message || 'The face could not be read.'); faceSay(e.message || 'The face could not be read.'); }
+}
 // Lucia or Jason: the menu owns the choice (the file says who it is for); these buttons ask it to switch.
 const who = () => document.querySelector('#who [aria-pressed=true]').dataset.who;
-function showWho(w) { for (const b of $('who').children) b.setAttribute('aria-pressed', String(b.dataset.who === w)); }
-for (const b of $('who').children) b.onclick = () => { showWho(b.dataset.who); menu?.x.lead(b.dataset.who === 'jason' ? 2 : 1); };
+function showWho(w) { for (const g of [$('who'), $('dwho')]) for (const b of g.children) b.setAttribute('aria-pressed', String(b.dataset.who === w)); }
+for (const g of [$('who'), $('dwho')]) for (const b of g.children) b.onclick = () => { showWho(b.dataset.who); menu?.x.lead(b.dataset.who === 'jason' ? 2 : 1); };
 // The sliders of the Face tab are the one truth: the head, the saved file and the menu's own Export all read them.
 let faceNow = '';
 const faceObj = text => Object.fromEntries(text.split('\n').map(l => l.trim().split(/\s+/)).filter(w => w[0] === 'face' && w.length === 3).map(w => [w[1], +w[2]]));
 const setFaceNow = text => { faceNow = text; figure.setFace(Object.keys(faceObj(text)).length ? text : '', (blob, t) => menu.deform(blob, t)); if (view && figure.ready()) figure.reface(view); $('out').hidden = false; };
 // The character file: face and eye colour only, for the one chosen above.
-const made = () => character($('cname').value, who(), faceObj(faceNow), looked?.eye), named = () => $('cname').value.trim() || 'My face';
+const eyeNow = () => { const e = menu?.colours()?.eye; return e ? e.map(x => x.toString(16).padStart(2, '0')).join('') : null; };
+const made = () => character($('cname').value, who(), faceObj(faceNow), eyeNow()), named = () => $('cname').value.trim() || 'My face';
 $('save').hidden = !saver.canSave();
 function download(name, text) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u); }
 const folderKnown = async () => { $('forget').hidden = !(saver.canSave() && await saver.hasFolder()); };

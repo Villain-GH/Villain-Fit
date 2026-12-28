@@ -23,6 +23,8 @@ export class Menu {
     for (let i = 0; i < n; i++) { const o = 16 + 8 * i; dyes.set(d.getUint32(o, true).toString(16).padStart(8, '0'), [b[o + 4], b[o + 5], b[o + 6]]); }
     return { key: b.join(), eye: rgb(0), hair: [rgb(4), rgb(8)], dyes };
   }
+  /** The photo's eye colour (hex rrggbb) into the Eyes tab; null puts back the character's own. */
+  eyeSet(hex) { this.x.eye_set?.(hex ? parseInt(hex, 16) : 0x1000000); }
   /** Tells the menu what each of these worn pieces is before any dye: [[item number, 0xRRGGBB], ...]. */
   stock(list) { for (const [item, rgb] of list) this.x.stock?.(item, rgb); }
   /** The Face tab's sliders now, as `face key value` lines. */
