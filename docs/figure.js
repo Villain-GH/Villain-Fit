@@ -6,7 +6,7 @@ const PLACE = { Hair: 'hair', Tops: 'top', Jackets: 'jacket', Bottoms: 'bottom',
 const BACK = { skin: .016, bra: .011, briefs: .011, suit: .009, bottom: .005, top: .006, shoes: .003, hair: .004, gloves: .003, nails: .004, toenails: .004 };
 const BODY = { lucia: { skin: [0.316, 0.180, 0.117], parts: ['player_story000_00_head_fr1_lat_000_m', 'hand_fr1_000_full'], eyes: 'player_story000_00_head_fr1_lat_000_m_eyes', legs: 'feet_fr1_000_shortshigh_a02', bare: 'feet_fr1_000_full' }, jason: { skin: [0.369, 0.190, 0.133], parts: ['player_story000_01_head_mr1_cau_000_m', 'hand_mr1_000_nude_cull'], eyes: 'player_story000_01_head_mr1_cau_000_m_eyes', legs: 'feet_mr1_000_shortsmid_a02', bare: 'feet_mr1_000_nude_cull' } };
 const FIRST = { lucia: [/^hair.*ponytail/, /^tshirtcrewneck_fr1_033/, /^pantsjeans_fr1_/, /^shoessneakers_fr1_050/], jason: [/^haircrew_mr1_000/, /^tshirtcrewneck_mr1/, /^pantsjeans_mr1_/, /^shoessneakers_mr1_/] };
-let data, looks, src, cloth = [], who = 'lucia', worn = [], turn = 0; const cache = new Map();
+let data, looks, rig, src, cloth = [], who = 'lucia', worn = [], turn = 0; const cache = new Map();
 
 function prepare(d) {
   const tabOf = Object.fromEntries(Object.entries(TABS).flatMap(([t, cs]) => cs.map(c => [c, t]))), n = {}, groups = new Map(), byId = new Map(), items1 = new Map();
@@ -19,7 +19,7 @@ function prepare(d) {
   return { ...d, groups: [...groups.values()], byId, items1, at: new Map(d.models.map((m, i) => [m[0], i])) };
 }
 function mesh(i) { // (a model is kept while the page is open; the oldest go)
-  let p = cache.get(i); if (p) cache.delete(i); else { const h = data.hair[data.models[i][0]]; p = h ? loadHair(src, h, data.models[i][0]) : loadModel(src, data.models[i]); p.catch(() => cache.delete(i)); } cache.set(i, p); if (cache.size > 160) cache.delete(cache.keys().next().value); return p;
+  let p = cache.get(i); if (p) cache.delete(i); else { const h = data.hair[data.models[i][0]]; p = h ? loadHair(src, h, data.models[i][0]) : loadModel(src, data.models[i], rig?.[data.models[i][0]]); p.catch(() => cache.delete(i)); } cache.set(i, p); if (cache.size > 160) cache.delete(cache.keys().next().value); return p;
 }
 // How a piece looks: its colours, and what the player's own files hold of its patterns, print and relief. Without them it has one colour.
 const pictures = new Map(), linear = (h, n) => Array.from({ length: n }, (_, i) => i === 3 ? parseInt(h.slice(6, 8), 16) / 255 : (parseInt(h.slice(i * 2, i * 2 + 2), 16) / 255) ** 2.2);
@@ -38,7 +38,7 @@ const PLAIN = { lucia: { bra: 'brasports_fr1_005_regular_ws00_full', briefs: 'un
 const pick = (sex, place, re) => data.groups.filter(g => g.sex === sex && g.place === place).flatMap(g => g.items).find(i => re.test(i.model));
 /** The tables; what each lead starts in, as item ids. */
 export async function tables() {
-  const get = n => fetch(`data/${n}.json`).then(r => r.json()); [data, looks] = await Promise.all([get('models').then(prepare), get('looks')]);
+  const get = n => fetch(`data/${n}.json`).then(r => r.json()); [data, looks, rig] = await Promise.all([get('models').then(prepare), get('looks'), get('rig')]);
   return Object.fromEntries(Object.keys(FIRST).map(w => [w, FIRST[w].map((re, i) => pick(w, ['hair', 'top', 'bottom', 'shoes'][i], re)?.id).filter(Boolean)]));
 }
 /** The player's files. null = ready, else what is wrong. */
@@ -56,7 +56,7 @@ let sculpt = null; const sculpted = new WeakMap();
 export function setFace(text, run) { sculpt = text ? { text, run } : null; }
 /** Whether the last head came out of the game's sculpt: true, or false with the reason. */
 export let faceNote = '';
-function shaped(m) {
+function sculptHead(m) {
   faceNote = ''; if (!sculpt) return m; if (!m.blob) { faceNote = 'This head is not one the sculpt knows.'; return m; }
   const c = sculpted.get(m); if (c?.text === sculpt.text) return c.mesh;
   const r = sculpt.run(m.blob, sculpt.text), n = m.pos.length / 3;
@@ -87,10 +87,71 @@ export function stockOf(ids) {
   const sRGB = c => Math.round(255 * c ** (1 / 2.2));
   return ids.map(id => data.byId.get(id)).filter(Boolean).map(it => { const l = looks.looks[it.id], c = l ? linear(l[0], 3) : colour(it, it.gr.place), n = c.map(sRGB); return [parseInt(it.id, 16), n[0] << 16 | n[1] << 8 | n[2]]; });
 }
+// The bone sliders on the head. The mod moves bones on top of the game's pose: a scale along the head's side, up or forward, or a move in metres (the
+// right-hand bone of a pair mirrored). Here a bone is its skin weights on the head mesh: a vertex goes to v + sum of w * ((scale - 1) * (v - pivot) + move),
+// the pivot being the weighted centre of the bone's vertices (the head bone: the middle of the ear and neck bones). The model faces -y, z is up and the
+// character's left is -x. Sliders for the iris, the pupil and the teeth have nothing to turn on the page: the iris and pupil are painted on the eye
+// texture and the teeth are not drawn.
+const AXIS = { side: [-1, 0, 0], up: [0, 0, 1], fwd: [0, -1, 0], back: [0, -1, 0] }, EAR = ['earrig_l_canal', 'earrig_r_canal'];
+const BONE_CTL = { head_w: [['bm_head'], 'x'], head_h: [['bm_head'], 'z'], head_d: [['bm_head'], 'y'], ear_s: [EAR, 'all'], ear_lobe: [['earrig_l_lobe', 'earrig_r_lobe'], 'all'], ear_o: [EAR, 'side'], ear_u: [EAR, 'up'],
+  occ: [['bm_occipitalis'], 'back'], throat: [['bm_throat2'], 'fwd'], neck_w: [['bm_l_mastoid2', 'bm_r_mastoid2'], 'side'] };
+const faceVals = () => sculpt ? Object.fromEntries(sculpt.text.split('\n').map(l => l.trim().split(/\s+/)).filter(w => w[0] === 'face' && w.length === 3).map(w => [w[1], +w[2]])) : {};
+function boneXf(vals) {
+  const xf = {};
+  for (const [key, [names, kind]] of Object.entries(BONE_CTL)) {
+    const v = vals[key]; if (!v) continue;
+    names.forEach((nm, k) => {
+      const b = xf[nm] ??= { s: [1, 1, 1], t: [0, 0, 0] };
+      if (kind === 'all') b.s = b.s.map(x => x * (1 + v)); else if ('xyz'.includes(kind)) b.s['xyz'.indexOf(kind)] *= 1 + v;
+      else { const sg = (kind === 'side' && k === 1) || kind === 'back' ? -1 : 1; for (let a = 0; a < 3; a++) b.t[a] += AXIS[kind][a] * v * sg; }
+    });
+  }
+  return xf;
+}
+const pivotOf = new WeakMap();
+function pivots(m) {
+  let c = pivotOf.get(m); if (c) return c; const nb = m.bones.length, n = m.pos.length / 3, sum = Array.from({ length: nb }, () => [0, 0, 0, 0]);
+  for (let i = 0; i < n; i++) for (let k = 0; k < nb; k++) { const w = m.bw[i * nb + k]; if (w) { const q = sum[k]; q[0] += w * m.pos[3 * i]; q[1] += w * m.pos[3 * i + 1]; q[2] += w * m.pos[3 * i + 2]; q[3] += w; } }
+  c = Object.fromEntries(m.bones.map((nm, k) => [nm, sum[k][3] ? [0, 1, 2].map(a => sum[k][a] / sum[k][3]) : [0, 0, 0]]));
+  const mid = ['earrig_l_canal', 'earrig_r_canal', 'bm_occipitalis', 'bm_l_mastoid2', 'bm_r_mastoid2'].map(nm => c[nm]); c.bm_head = [0, 1, 2].map(a => mid.reduce((x, p) => x + p[a], 0) / mid.length); c.bm_head[0] = 0;
+  pivotOf.set(m, c); return c;
+}
+const riggedOf = new WeakMap();
+function rigged(s, base) {
+  if (!base.bw || !sculpt) return s; const c = riggedOf.get(s); if (c?.text === sculpt.text) return c.mesh;
+  const xf = boneXf(faceVals()), act = base.bones.map((nm, k) => [k, xf[nm], pivots(base)[nm]]).filter(([, x]) => x && (x.s.some(v => v !== 1) || x.t.some(v => v !== 0)));
+  if (!act.length) { riggedOf.set(s, { text: sculpt.text, mesh: s }); return s; }
+  const nb = base.bones.length, n = s.pos.length / 3, pos = new Float32Array(s.pos);
+  for (let i = 0; i < n; i++) for (const [k, x, p] of act) { const w = base.bw[i * nb + k]; if (!w) continue; for (let a = 0; a < 3; a++) pos[3 * i + a] += w * ((x.s[a] - 1) * (s.pos[3 * i + a] - p[a]) + x.t[a]); }
+  const box = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]]; for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { const v = pos[3 * i + a]; if (v < box[0][a]) box[0][a] = v; if (v > box[1][a]) box[1][a] = v; }
+  const mesh = { ...s, pos, box }; riggedOf.set(s, { text: sculpt.text, mesh }); return mesh;
+}
+function shaped(m) { return rigged(sculptHead(m), m); }
+/** What hats, hair, glasses and the like do when the head bone changes: a scale about the head's pivot (the shader does it, so no part is built again). */
+function headXf(m) {
+  const v = faceVals(); if (!m?.bw || !(v.head_w || v.head_h || v.head_d)) return null;
+  return { p: pivots(m).bm_head, s: [1 + (v.head_w || 0), 1 + (v.head_d || 0), 1 + (v.head_h || 0)] };
+}
+const FOLLOW = new Set(['hair', 'hat', 'glasses', 'mask', 'Piercings & Earrings']);
+// The eyes: each eye turns about its own middle (the left eye is the one at -x).
+function eyed(m, v) {
+  if (!(v.eye_s || v.eye_o || v.eye_u || v.eye_f)) return m;
+  const n = m.pos.length / 3, c = [[0, 0, 0, 0], [0, 0, 0, 0]]; for (let i = 0; i < n; i++) { const q = c[m.pos[3 * i] < 0 ? 0 : 1]; q[0] += m.pos[3 * i]; q[1] += m.pos[3 * i + 1]; q[2] += m.pos[3 * i + 2]; q[3]++; }
+  const pos = new Float32Array(m.pos); for (let i = 0; i < n; i++) {
+    const side = m.pos[3 * i] < 0 ? 0 : 1, q = c[side], sg = side ? -1 : 1;
+    for (let a = 0; a < 3; a++) pos[3 * i + a] = q[a] / q[3] + (m.pos[3 * i + a] - q[a] / q[3]) * (1 + (v.eye_s || 0)) + AXIS.side[a] * (v.eye_o || 0) * sg + AXIS.up[a] * (v.eye_u || 0) + AXIS.fwd[a] * (v.eye_f || 0);
+  }
+  return { ...m, pos };
+}
+let eyesNow = null;
 /** The head as the last dress drew it, so a slider can sculpt it again without dressing everything again. */
 let head = null;
 /** The Face tab moved a slider: the head again, from the sliders given to `setFace`. */
-export function reface(view) { if (head) view.set('skin0', shaped(head.m), head.skin, { look: head.look, gloss: .05, back: 0 }); }
+export function reface(view) {
+  if (!head) return; view.set('skin0', shaped(head.m), head.skin, { look: head.look, gloss: .05, back: 0 });
+  if (eyesNow) view.set('eyes', eyed(eyesNow.m, faceVals()), [.8, .8, .8], eyesNow.opts);
+  view.head = headXf(head.m); view.draw();
+}
 /** Draws `name` in the pieces `ids`. Returns the ids it has no model for, or undefined when a newer call took over. */
 export async function dress(view, name, ids) {
   if (!src) return; who = name; const mine = ++turn, b = BODY[who], get = n => mesh(data.at.get(n)), skinOf = n => painted(...looks.skin[n]), all = ids.map(i => data.byId.get(i)), other = who === 'jason' ? /_fr\d_/ : /_mr\d_/, fits = it => it && !other.test(it.model), missing = ids.filter((_, i) => !fits(all[i])); worn = all.filter(fits).map(it => [it.gr.place, it]); const has = p => worn.some(w => w[0] === p);
@@ -99,8 +160,9 @@ export async function dress(view, name, ids) {
   for (const [p, k] of who === 'lucia' ? [['bra', 'chest'], ['briefs', 'hips']] : [['briefs', 'hips']]) if (!clothes.some(c => covers(c[2])[k]) || (k === 'hips' && !has('briefs') && clothes.some(c => c[0] === 'dress' || /skirt/.test(c[1].model)))) { const it = plain(p), [m, look] = await Promise.all([mesh(it.m), lookOf(it)]); if (mine !== turn) return; clothes.push(['plain' + p, it, m, look]); }
   head = { m: bodies[0][0], look: bodies[0][1], skin: b.skin };
   view.clear(); bodies.forEach(([m, look], i) => view.set('skin' + i, i ? m : shaped(m), b.skin, { look, gloss: .05, back: i ? BACK.skin : 0 }));
-  const [l, h] = eyes.box; view.set('eyes', eyes, [.8, .8, .8], { look: eyeLook, gloss: .5, ball: eyeLook.print ? [0, 0, 0, 0] : [h[0] - (h[2] - l[2]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2, 1] });
-  for (const [p, it, m, look] of clothes) view.set(p + it.id, m, tint(it, p), { look, back: BACK[p.replace('plain', '')] ?? 0, gloss: /leather|latex|glasses|shades/i.test(it.name + it.variant + it.model) ? .35 : .04, strand: p === 'hair' ? [1, .3, .15, .3] : undefined });
+  const [l, h] = eyes.box, eyeOpts = { look: eyeLook, gloss: .5, follow: true, ball: eyeLook.print ? [0, 0, 0, 0] : [h[0] - (h[2] - l[2]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2, 1] };
+  eyesNow = { m: eyes, opts: eyeOpts }; view.set('eyes', eyed(eyes, faceVals()), [.8, .8, .8], eyeOpts); view.head = headXf(head.m);
+  for (const [p, it, m, look] of clothes) view.set(p + it.id, m, tint(it, p), { look, back: BACK[p.replace('plain', '')] ?? 0, gloss: /leather|latex|glasses|shades/i.test(it.name + it.variant + it.model) ? .35 : .04, strand: p === 'hair' ? [1, .3, .15, .3] : undefined, follow: FOLLOW.has(p) });
   recolour(view);
   return missing;
 }

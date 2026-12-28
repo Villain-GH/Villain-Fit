@@ -38,7 +38,7 @@ async function readPhoto(f) {
     $('dsum').textContent = `${n} face slider${n === 1 ? '' : 's'} set for ${name}.`;
     $('deye').hidden = $('deyet').hidden = !r.eye; if (r.eye) { $('deye').style.background = '#' + r.eye; $('deyet').textContent = 'Eye colour'; }
     $('dres').hidden = false; $('duse').hidden = false; $('pick').textContent = 'Choose another photo'; $('duse').scrollIntoView({ block: 'nearest' });
-    dsay((seen ? (figure.faceNote || `The head on the page shows the jaw, chin, cheek, nose, lip and mouth sliders. ${r.held.join(', ')} are set too and show in the game.`) : 'Choose your game folder to see the head.') + ' Adjust them in the Face and Eyes tabs, then save.');
+    const gameOnly = Object.keys(r.all).filter(k => ['iris_s', 'pupil_s', 'teeth_s'].includes(k)); dsay((seen ? (figure.faceNote || (gameOnly.length ? `The head on the page shows every slider except ${gameOnly.join(', ')}, which ${gameOnly.length === 1 ? 'shows' : 'show'} in the game only.` : 'The head on the page shows every slider.')) : 'Choose your game folder to see the head.') + ' Adjust them in the Face and Eyes tabs, then save.');
     faceSay(`Face from your photo for ${name}: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''}. Adjust them in the Face tab, then save.` + (saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'));
   } catch (e) { dsay(e.message || 'The face could not be read.'); faceSay(e.message || 'The face could not be read.'); }
 }

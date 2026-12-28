@@ -12,22 +12,22 @@ export async function inflate(bytes, len) {
   return new Uint8Array(out);
 }
 /** model: [name, [[offset, packed, unpacked]...], [[vb, vbSize, ib, ibSize]...]] -> {pos, uv, idx, nrm, box} */
-export async function loadModel(src, [, parts, geos]) {
+export async function loadModel(src, [, parts, geos], rig) {
   const from = Math.min(...parts.map(p => p[0])), to = Math.max(...parts.map(p => p[0] + p[1]));
   need(to <= src.size, 'the file is shorter than this game version');
   const whole = to - from < 8e6 ? await src.read(from, to - from) : null;
   const bufs = await Promise.all(parts.map(async ([o, c, n]) => inflate(whole ? whole.slice(o - from, o - from + c) : await src.read(o, c), n)));
   const all = new Uint8Array(bufs.reduce((a, b) => a + b.length, 0)); let at = 0;
   for (const b of bufs) { all.set(b, at); at += b.length; }
-  const g = geos.map(([vb, vs, ib, is]) => geometry(all, vb, vs, ib, is));
+  const g = geos.map(([vb, vs, ib, is], k) => geometry(all, vb, vs, ib, is, rig?.[k]));
   const nv = g.reduce((a, x) => a + x.n, 0), ni = g.reduce((a, x) => a + x.idx.length, 0);
   const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni); let v = 0, i = 0;
   for (const x of g) { pos.set(x.pos, v * 3); uv.set(x.uv, v * 2); for (const k of x.idx) idx[i++] = k + v; v += x.n; }
   const box = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]];
   for (const k of idx) for (let a = 0; a < 3; a++) { const p = pos[k * 3 + a]; if (p < box[0][a]) box[0][a] = p; if (p > box[1][a]) box[1][a] = p; }
-  return { pos, uv, idx, nrm: normals(pos, idx), box, blob: g.length === 1 && g[0].rot === 0 ? g[0].blob : null };
+  return { pos, uv, idx, nrm: normals(pos, idx), box, blob: g.length === 1 && g[0].rot === 0 ? g[0].blob : null, ...(g.length === 1 && g[0].bw ? { bw: g[0].bw, bones: g[0].bones } : {}) };
 }
-function geometry(b, vb, vs, ib, is) {
+function geometry(b, vb, vs, ib, is, rig) {
   need(vb + vs <= b.length && ib + is <= b.length, 'model data out of bounds');
   const d = new DataView(b.buffer, vb, vs), slot = k => { const w = u32(d, 4 * k); return w ? [(w >>> 8) * 2, w & 255] : null; };
   need(u32(d, 0) === 0x4042 && slot(2), 'vertex block not known');
@@ -43,7 +43,17 @@ function geometry(b, vb, vs, ib, is) {
   const e = new DataView(b.buffer, ib, is), nm = u32(e, 0) & 0xffff, nt = u32(e, 4), nl = u32(e, 8), T = 12 + 16 * nm, L = T + 4 * nt; need(nm && nt && L + 2 * nl <= is, 'index block not known');
   const idx = new Uint32Array(nt * 3);
   for (let i = 0; i < nt; i++) { const w = u32(e, T + 4 * i), m = w >>> 21; need(m < nm, 'triangle out of range'); const vo = u32(e, 12 + 16 * m + 4) & 0xffff; for (let k = 0; k < 3; k++) { const v = u16(e, L + 2 * (vo + ((w >>> (7 * k)) & 127))); need(v < n, 'vertex out of range'); idx[3 * i + k] = v; } }
-  return { n, pos, uv, idx, rot, blob: b.slice(vb, vb + 0x80 + 8 * n) };
+  // Skin: eight influences a vertex, as palette index and weight. Weights are bytes (slots 6 and 7) that add up to 255; the indices are u32 (slot 9) and
+  // the low u16 of each u32 pair (slot 8). `rig` says which palette index is which face bone (tools/rig.py); only those bones are kept: bw[vertex * bones + bone].
+  let bw = null, bones = null; const s6 = slot(6), s7 = slot(7), s8 = slot(8), s9 = slot(9);
+  if (rig && s6 && s7 && s8 && s9 && s6[0] + 4 * n <= vs && s7[0] + 4 * n <= vs && s8[0] + 16 * n <= vs && s9[0] + 16 * n <= vs) {
+    bones = Object.keys(rig); const map = new Int16Array(256).fill(-1); bones.forEach((nm, k) => { map[rig[nm]] = k; }); bw = new Float32Array(n * bones.length);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) {
+      let k = map[Math.min(255, u32(d, s9[0] + 16 * i + 4 * j))]; if (k >= 0) bw[i * bones.length + k] += d.getUint8(s6[0] + 4 * i + j) / 255;
+      k = map[Math.min(255, u16(d, s8[0] + 16 * i + 4 * j))]; if (k >= 0) bw[i * bones.length + k] += d.getUint8(s7[0] + 4 * i + j) / 255;
+    }
+  }
+  return { n, pos, uv, idx, rot, blob: b.slice(vb, vb + 0x80 + 8 * n), bw, bones };
 }
 // Smooth over seams: vertices at the same place share a normal.
 function normals(pos, idx) {

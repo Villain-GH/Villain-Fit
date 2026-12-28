@@ -1,7 +1,7 @@
 // The 3D view: parts with a colour, patterns, a print and cloth relief, turned with the mouse. Model space: z up, the character looks to -y.
 const VS = `#version 300 es
-in vec3 p; in vec3 n; in vec2 t; out vec2 T; uniform mat4 m; uniform vec3 eye; uniform float back; out vec3 N; out vec3 P;
-void main(){ N=n; P=p; T=t; vec4 a=m*vec4(p,1.), b=m*vec4(p+normalize(p-eye)*back,1.); gl_Position=vec4(a.xy,b.z/b.w*a.w,a.w); }`;
+in vec3 p; in vec3 n; in vec2 t; out vec2 T; uniform mat4 m; uniform vec3 eye; uniform float back; uniform vec3 hp, hs; uniform float follow; out vec3 N; out vec3 P;
+void main(){ vec3 q=follow>0.?hp+(p-hp)*hs:p; N=n; P=q; T=t; vec4 a=m*vec4(q,1.), b=m*vec4(q+normalize(q-eye)*back,1.); gl_Position=vec4(a.xy,b.z/b.w*a.w,a.w); }`;
 const FS = `#version 300 es
 precision highp float; in vec3 N; in vec3 P; in vec2 T; uniform vec3 tint, eye, dc[3]; uniform sampler2D l0, l1, l2, l3, print, relief, ramps; uniform vec4 lc[4], how, at; uniform float gloss; uniform vec4 ball, iris, strand; uniform float irisY, rampOn; out vec4 o;
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
@@ -25,7 +25,7 @@ export class View {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false }); if (!gl) throw new Error('this browser has no WebGL 2');
     this.canvas = canvas; this.parts = new Map(); this.yaw = .35; this.pitch = .06; this.dist = 3.1; this.at = [0, 0, 0];
     const pr = this.pr = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(pr, x); }
-    gl.bindAttribLocation(pr, 0, 'p'); gl.bindAttribLocation(pr, 1, 'n'); gl.bindAttribLocation(pr, 2, 't'); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); this.u = Object.fromEntries(['m', 'tint', 'eye', 'gloss', 'ball', 'back', 'lc', 'dc', 'how', 'at', 'iris', 'irisY', 'strand', 'rampOn', ...UNITS].map(n => [n, gl.getUniformLocation(pr, n)]));
+    gl.bindAttribLocation(pr, 0, 'p'); gl.bindAttribLocation(pr, 1, 'n'); gl.bindAttribLocation(pr, 2, 't'); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); this.u = Object.fromEntries(['m', 'tint', 'eye', 'gloss', 'ball', 'back', 'lc', 'dc', 'how', 'at', 'iris', 'irisY', 'strand', 'rampOn', 'hp', 'hs', 'follow', ...UNITS].map(n => [n, gl.getUniformLocation(pr, n)]));
     gl.useProgram(pr); UNITS.forEach((n, i) => gl.uniform1i(this.u[n], i)); this.tex = new WeakMap(); this.s3 = gl.getExtension('WEBGL_compressed_texture_s3tc'); this.rg = gl.getExtension('EXT_texture_compression_rgtc'); this.b7 = gl.getExtension('EXT_texture_compression_bptc');
     this.none = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.none); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     if (still) this.draw = () => {}; else { new ResizeObserver(() => this.draw()).observe(canvas); this.mouse(); }
@@ -45,11 +45,11 @@ export class View {
     if (this.ramps.size > 24) this.ramps.delete(this.ramps.keys().next().value); this.ramps.set(key, t); return t;
   }
   /** back: how far behind others it is drawn, in metres (skin behind clothes); ball: an eye's middle and size; strand: [on, root darker, tip lighter, strand-to-strand tone] for hair, which has its position along the strand in uv.x and a random in uv.y */
-  set(key, mesh, col, { gloss = .06, back = 0, ball = [0, 0, 0, 0], look = NONE, strand } = {}) {
+  set(key, mesh, col, { gloss = .06, back = 0, ball = [0, 0, 0, 0], look = NONE, strand, follow } = {}) {
     this.drop(key); if (!mesh) return this.draw(); const gl = this.gl, vao = gl.createVertexArray(), bufs = []; gl.bindVertexArray(vao);
     for (const [i, a, n] of [[0, mesh.pos, 3], [1, mesh.nrm, 3], ...(mesh.uv ? [[2, mesh.uv, 2]] : [])]) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); }
     const e = gl.createBuffer(); bufs.push(e); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, gl.STATIC_DRAW); gl.bindVertexArray(null);
-    this.parts.set(key, { vao, bufs, n: mesh.idx.length, col, gloss, back, ball, strand, box: mesh.box, ...this.dressed(look, mesh) }); this.draw();
+    this.parts.set(key, { vao, bufs, n: mesh.idx.length, col, gloss, back, ball, strand, follow, box: mesh.box, ...this.dressed(look, mesh) }); this.draw();
   }
   dressed(look, { box: [l, h], uv }) {
     const ls = look.layers.map(x => [this.give(x.tex), x.col]), print = this.give(look.print), relief = this.give(look.relief), lc = new Float32Array(16), art = look.pattern && !!ls[0]?.[0]; let sheet = true;
@@ -73,6 +73,6 @@ export class View {
     const F = 1 / Math.tan(.26), A = w / h, n = .02, fa = 20, dot = a => -(a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2]), P = (fa + n) / (fa - n), Q = -2 * fa * n / (fa - n), m = [];
     for (let k = 0; k < 4; k++) { const g = a => k < 3 ? a[k] : dot(a); m.push(F / A * g(r), F * g(u), P * g(f) + (k === 3 ? Q : 0), g(f)); }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(this.pr); gl.uniformMatrix4fv(this.u.m, false, m); gl.uniform3fv(this.u.eye, eye);
-    for (const p of this.parts.values()) { gl.uniform3fv(this.u.tint, p.col); gl.uniform4fv(this.u.iris, p.iris ?? [0, 0, 0, 0]); gl.uniform1f(this.u.irisY, p.irisY ?? 1); gl.uniform4fv(this.u.strand, p.strand ?? [0, 0, 0, 0]); gl.uniform1f(this.u.rampOn, p.ramp ? 1 : 0); gl.uniform1f(this.u.gloss, p.gloss); gl.uniform1f(this.u.back, p.back); gl.uniform4fv(this.u.ball, p.ball); gl.uniform4fv(this.u.lc, p.lc); gl.uniform3fv(this.u.dc, p.dc); gl.uniform4fv(this.u.how, p.how); gl.uniform4fv(this.u.at, p.at); p.units.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t ?? this.none); }); gl.activeTexture(gl.TEXTURE0 + 6); gl.bindTexture(gl.TEXTURE_2D, p.ramp ?? this.none); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } gl.bindVertexArray(null);
+    for (const p of this.parts.values()) { gl.uniform3fv(this.u.tint, p.col); gl.uniform4fv(this.u.iris, p.iris ?? [0, 0, 0, 0]); gl.uniform1f(this.u.irisY, p.irisY ?? 1); gl.uniform4fv(this.u.strand, p.strand ?? [0, 0, 0, 0]); gl.uniform1f(this.u.rampOn, p.ramp ? 1 : 0); gl.uniform1f(this.u.follow, p.follow && this.head ? 1 : 0); if (p.follow && this.head) { gl.uniform3fv(this.u.hp, this.head.p); gl.uniform3fv(this.u.hs, this.head.s); } gl.uniform1f(this.u.gloss, p.gloss); gl.uniform1f(this.u.back, p.back); gl.uniform4fv(this.u.ball, p.ball); gl.uniform4fv(this.u.lc, p.lc); gl.uniform3fv(this.u.dc, p.dc); gl.uniform4fv(this.u.how, p.how); gl.uniform4fv(this.u.at, p.at); p.units.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t ?? this.none); }); gl.activeTexture(gl.TEXTURE0 + 6); gl.bindTexture(gl.TEXTURE_2D, p.ramp ?? this.none); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } gl.bindVertexArray(null);
   }
 }
