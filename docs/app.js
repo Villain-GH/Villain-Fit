@@ -39,8 +39,12 @@ for (const b of $('who').children) b.onclick = () => { showWho(b.dataset.who); m
 const made = () => character($('cname').value, who(), looked.face, looked.eye), named = () => $('cname').value.trim() || 'My face';
 $('save').hidden = !saver.canSave();
 function download(name, text) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u); }
+const folderKnown = async () => { $('forget').hidden = !(saver.canSave() && await saver.hasFolder()); };
+folderKnown();
 $('save').onclick = async () => {
   try { faceSay(`Saved to ${await saver.toGame(named(), made())}. In the game: Saved outfits, then Import.`); }
   catch (e) { faceSay(e.name === 'AbortError' ? 'No folder picked. Nothing was saved.' : 'It could not be saved there: ' + e.message); }
+  folderKnown();
 };
+$('forget').onclick = async () => { await saver.forget(); folderKnown(); faceSay('Folder forgotten. The next save asks for it again.'); };
 $('dl').onclick = () => { download(fileName(named()), made()); faceSay('Downloaded. Put the file in villain-wear-characters (in Villain Wear\'s data folder), then Import in the game.'); };

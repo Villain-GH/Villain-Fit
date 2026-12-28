@@ -16,10 +16,41 @@ export async function write(dir, name, text) {
   throw new Error('Too many files with that name in the folder. Pick another name.');
 }
 
-/** Asks the player for the folder (the browser starts in the one used last time; the page keeps nothing) and writes there. */
+// The picked folder is remembered in this browser only (IndexedDB holds the folder handle, never a file or a path), so the next save is one click.
+const KEY = 'game-folder';
+const idb = (mode, run) => new Promise((ok, no) => {
+  const open = indexedDB.open('villain-fit', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('handles');
+  open.onerror = () => no(open.error);
+  open.onsuccess = () => {
+    const db = open.result, q = run(db.transaction('handles', mode).objectStore('handles'));
+    q.onerror = () => { db.close(); no(q.error); };
+    q.onsuccess = () => { db.close(); ok(q.result); };
+  };
+});
+export const hasFolder = () => idb('readonly', s => s.count(KEY)).then(n => n > 0, () => false);
+export const forget = () => idb('readwrite', s => s.delete(KEY)).catch(() => {});
+
+/** The remembered folder if the browser still lets the page write there (a click may bring up the browser's own permission question); else null. */
+async function remembered() {
+  const dir = await idb('readonly', s => s.get(KEY)).catch(() => null);
+  if (!dir) return null;
+  const o = { mode: 'readwrite' };
+  try { if (await dir.queryPermission(o) === 'granted' || await dir.requestPermission(o) === 'granted') return dir; } catch (e) { /* the folder is gone: ask again */ }
+  return null;
+}
+
+/** Writes into the remembered folder, or asks the player for the folder once (the browser starts in the one used last time) and remembers it. */
 export async function toGame(name, text) {
-  const dir = await showDirectoryPicker({ id: 'villain-wear-data', mode: 'readwrite' });
-  return write(dir, name, text);
+  let dir = await remembered();
+  if (dir) {
+    try { return await write(dir, name, text); }
+    catch (e) { if (!['NotFoundError', 'NotAllowedError', 'InvalidStateError', 'SecurityError'].includes(e.name)) throw e; await forget(); }
+  }
+  dir = await showDirectoryPicker({ id: 'villain-wear-data', mode: 'readwrite' });
+  const path = await write(dir, name, text);
+  await idb('readwrite', s => s.put(dir, KEY)).catch(() => {});
+  return path;
 }
 
 export const canSave = () => typeof window.showDirectoryPicker === 'function';

@@ -25,7 +25,7 @@
     <button id="choose" class="main">Choose your game folder</button>
     <p class="or">or drop the folder here</p>
     <p id="say" role="status"></p>
-    <p class="small">Your files stay on your PC. This site uploads nothing and saves nothing.</p>
+    <p class="small">Your files stay on your PC. This site uploads nothing. It keeps nothing, except that "Save into the game" remembers the folder you picked, in this browser only.</p>
     <p class="small"><a href="https://github.com/Villain-GH/Villain-Wear">Get Villain Wear</a> · <a href="https://github.com/Villain-GH/Villain-Fit">Source</a></p>
   </div>
 </section>
@@ -47,7 +47,7 @@
 </dialog>
 <aside id="face">
   <p id="faceSay" role="status"></p>
-  <div id="out" hidden><input id="cname" type="text" value="My face" maxlength="40" aria-label="Character name"><button id="save" class="side">Save into the game</button><button id="dl" class="side">Download file</button></div>
+  <div id="out" hidden><input id="cname" type="text" value="My face" maxlength="40" aria-label="Character name"><button id="save" class="side">Save into the game</button><button id="dl" class="side">Download file</button><button id="forget" class="side" hidden>Forget folder</button></div>
   <div class="line"><span id="who" role="group" aria-label="Character"><button class="side" data-who="lucia" aria-pressed="true">Lucia</button><button class="side" data-who="jason" aria-pressed="false">Jason</button></span><button id="photo" class="side">Face from a photo</button></div>
 </aside>
 <input id="folder" type="file" webkitdirectory hidden><input id="photofile" type="file" accept="image/*" hidden><input id="file" type="file" accept=".txt" hidden>

@@ -10,7 +10,7 @@ A character creator in your browser, made for [Villain Wear](https://github.com/
 
 You need your own copy of the game, version 1.0.2.1. The page reads the models from it on your PC.
 
-- **Nothing is uploaded or saved.** No cookies, no accounts, no statistics. A reload forgets everything.
+- **Nothing is uploaded.** No cookies, no accounts, no statistics. A reload forgets everything, with one exception: "Save into the game" remembers which folder you picked, in this browser only (IndexedDB holds the folder handle, not a file or a path). "Forget folder" removes it.
 - **No game files here.** This repository has only code, and a list of piece names and where each one lies in the game's own file.
 
 Colours are close guesses for now, without prints. Brows, makeup, tattoos and body sliders are not in yet.
