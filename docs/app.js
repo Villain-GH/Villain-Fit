@@ -7,7 +7,8 @@ async function show() { try { const missing = await figure.dress(view, ...now); 
 const on = { // what the menu tells the page
   worn(who, ids) { now = [who, ids]; showWho(who); if (view) show(); },
   tab(i) { view?.frame(...(NEAR[i] ?? WHOLE)); },
-  file(name, text) { download(name, looked ? put(text, looked.face, looked.eye) : text); },
+  face(text) { setFaceNow(text); },
+  file(name, text) { download(name, faceNow || looked ? put(text, faceObj(faceNow), looked?.eye, true) : text); },
   pick() { $('file').value = ''; $('file').click(); },
 };
 const started = (async () => { const first = await figure.tables(); menu = await Menu.open($('menu'), [first.lucia, first.jason], on); await new Promise(requestAnimationFrame); place(); $('start').hidden = false; for (const b of $('who').children) b.disabled = false; addEventListener('resize', () => requestAnimationFrame(place)); })().catch(e => { $('start').hidden = false; say('The menu did not start: ' + e.message); });
@@ -25,18 +26,22 @@ $('pick').onclick = () => { $('tips').close(); $('photofile').value = ''; $('pho
 $('photofile').onchange = async () => {
   const f = $('photofile').files[0]; if (!f) return; faceSay('Reading the face...');
   try {
-    const { read } = await import('./face.js'), r = await read(f), n = Object.keys(r.face).length;
-    looked = r; $('out').hidden = false; figure.setFace(lines(r.face, null).join('\n'), (blob, text) => menu.deform(blob, text));
+    const { read } = await import('./face.js'), r = await read(f), n = Object.keys(r.all).length;
+    looked = r; setFaceNow(menu.faceLoad(lines(r.all, null).join('\n')));
     const seen = figure.ready(); if (seen) { await show(); view.yaw = 0; view.pitch = .02; view.frame(...HEAD); }
-    faceSay(`Face read for ${who() === 'jason' ? 'Jason' : 'Lucia'}: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''}. ` + (seen ? (figure.faceNote || 'The head shows them.') : 'Choose your game folder to see the head.') + (r.held.length ? ` Not set, because the page cannot show them yet: ${r.held.join(', ')}.` : '') + ' Check the name, then save it.' + (saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'));
+    faceSay(`Face read for ${who() === 'jason' ? 'Jason' : 'Lucia'}: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''}. ` + (seen ? (figure.faceNote || 'The head shows them.') : 'Choose your game folder to see the head.') + (r.held.length ? ` The head here shows the jaw, chin, cheek, nose, lip and mouth sliders. ${r.held.join(', ')} are set too and show in the game.` : '') + ' Adjust them in the Face tab, then save.' + (saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'));
   } catch (e) { faceSay(e.message || 'The face could not be read.'); }
 };
 // Lucia or Jason: the menu owns the choice (the file says who it is for); these buttons ask it to switch.
 const who = () => document.querySelector('#who [aria-pressed=true]').dataset.who;
 function showWho(w) { for (const b of $('who').children) b.setAttribute('aria-pressed', String(b.dataset.who === w)); }
 for (const b of $('who').children) b.onclick = () => { showWho(b.dataset.who); menu?.x.lead(b.dataset.who === 'jason' ? 2 : 1); };
+// The sliders of the Face tab are the one truth: the head, the saved file and the menu's own Export all read them.
+let faceNow = '';
+const faceObj = text => Object.fromEntries(text.split('\n').map(l => l.trim().split(/\s+/)).filter(w => w[0] === 'face' && w.length === 3).map(w => [w[1], +w[2]]));
+const setFaceNow = text => { faceNow = text; figure.setFace(Object.keys(faceObj(text)).length ? text : '', (blob, t) => menu.deform(blob, t)); if (view && figure.ready()) figure.reface(view); $('out').hidden = false; };
 // The character file: face and eye colour only, for the one chosen above.
-const made = () => character($('cname').value, who(), looked.face, looked.eye), named = () => $('cname').value.trim() || 'My face';
+const made = () => character($('cname').value, who(), faceObj(faceNow), looked?.eye), named = () => $('cname').value.trim() || 'My face';
 $('save').hidden = !saver.canSave();
 function download(name, text) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u); }
 const folderKnown = async () => { $('forget').hidden = !(saver.canSave() && await saver.hasFolder()); };

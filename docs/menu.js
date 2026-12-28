@@ -17,6 +17,10 @@ export class Menu {
     const k = this.x.face_deform(); return k ? new Float32Array(this.took(k).buffer) : null;
   }
   took(n) { return new Uint8Array(this.x.memory.buffer, this.x.out_ptr(), n).slice(); }
+  /** The Face tab's sliders now, as `face key value` lines. */
+  faceText() { return this.x.face_text ? new TextDecoder().decode(this.took(this.x.face_text())) : ''; }
+  /** `face key value` lines into the Face tab's sliders; the lines now in them. The page is not told of this change by `on.face`: the caller has the lines. */
+  faceLoad(text) { this.give(text); this.x.face_load(); this.last[2] = this.x.face_rev(); return this.faceText(); }
   size() { const q = devicePixelRatio || 1, w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (this.c.width === w && this.c.height === h) return false; this.c.width = w; this.c.height = h; return true; }
   async pictures() { const r = await fetch('cards/index.tsv'); if (!r.ok) return; this.give(new Uint8Array(await r.arrayBuffer())); this.x.cards(PARTS.reduce((a, p) => a + p[1], 0)); }
   // Pictures wanted at the same time and close together come in one request.
@@ -31,6 +35,7 @@ export class Menu {
     this.g.putImageData(new ImageData(new Uint8ClampedArray(this.x.memory.buffer, this.x.pixels(), this.c.width * this.c.height * 4), this.c.width, this.c.height), 0, 0); this.bring();
     const lead = this.x.lead(0), tab = this.x.tab(), ids = [...new Uint32Array(this.took(this.x.worn()).buffer)].map(i => i.toString(16).padStart(8, '0')), key = lead + ids.join();
     if (key !== this.last[0]) { this.last[0] = key; this.on.worn(lead === 2 ? 'jason' : 'lucia', ids); } if (tab !== this.last[1]) { this.last[1] = tab; this.on.tab(tab); }
+    const fr = this.x.face_rev?.() ?? 0; if (fr !== this.last[2]) { this.last[2] = fr; this.on.face?.(this.faceText()); }
     const n = this.x.file(); if (n) { const [name, ...text] = new TextDecoder().decode(this.took(n)).split('\n'); this.on.file(name, text.join('\n')); } if (this.x.import_asked()) this.on.pick();
   }
   /** Where the figure stands, in page pixels. */

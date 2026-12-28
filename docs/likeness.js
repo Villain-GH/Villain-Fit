@@ -93,10 +93,10 @@ export function lines(face, eye) {
   return out;
 }
 
-/** A character file text with these lines in it: its old lines for the sliders this sets, and its eye colour, give way. */
-export function put(text, face, eye) {
+/** A character file text with these lines in it: its old lines for the sliders this sets, and its eye colour, give way. `full`: `face` is every slider the Face tab has, so all the file's own `face` lines give way. */
+export function put(text, face, eye, full = false) {
   const ours = new Set(RULES.map(r => r[0]));
-  const keep = text.split('\n').filter(l => !(eye && l.startsWith('eye ')) && !(l.startsWith('face ') && ours.has(l.split(' ')[1])));
+  const keep = text.split('\n').filter(l => !(eye && l.startsWith('eye ')) && !(l.startsWith('face ') && (ours.has(l.split(' ')[1]) || full)));
   while (keep.length && keep.at(-1) === '') keep.pop();
   return [...keep, ...lines(face, eye)].join('\n') + '\n';
 }

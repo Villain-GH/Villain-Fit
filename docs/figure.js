@@ -67,12 +67,17 @@ function shaped(m) {
   const box = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]]; for (const k of m.idx) for (let a = 0; a < 3; a++) { const p = pos[k * 3 + a]; if (p < box[0][a]) box[0][a] = p; if (p > box[1][a]) box[1][a] = p; }
   const mesh = { ...m, pos, box, blob: m.blob }; sculpted.set(m, { text: sculpt.text, mesh }); return mesh;
 }
+/** The head as the last dress drew it, so a slider can sculpt it again without dressing everything again. */
+let head = null;
+/** The Face tab moved a slider: the head again, from the sliders given to `setFace`. */
+export function reface(view) { if (head) view.set('skin0', shaped(head.m), head.skin, { look: head.look, gloss: .05, back: 0 }); }
 /** Draws `name` in the pieces `ids`. Returns the ids it has no model for, or undefined when a newer call took over. */
 export async function dress(view, name, ids) {
   if (!src) return; who = name; const mine = ++turn, b = BODY[who], get = n => mesh(data.at.get(n)), skinOf = n => painted(...looks.skin[n]), all = ids.map(i => data.byId.get(i)), other = who === 'jason' ? /_fr\d_/ : /_mr\d_/, fits = it => it && !other.test(it.model), missing = ids.filter((_, i) => !fits(all[i])); worn = all.filter(fits).map(it => [it.gr.place, it]); const has = p => worn.some(w => w[0] === p);
   const parts = [...b.parts, has('shoes') ? b.legs : b.bare], got = await Promise.all([Promise.all(parts.map(async n => [await get(n), await skinOf(n)])), Promise.all([get(b.eyes), skinOf(b.eyes)]), Promise.all(worn.map(async ([p, it]) => [p, it, ...await Promise.all([mesh(it.m).catch(() => null), lookOf(it)])]))]); if (mine !== turn) return;
   const [bodies, [eyes, eyeLook], some] = got, clothes = some.filter(c => c[2]); for (const c of some) if (!c[2]) missing.push(c[1].id);
   for (const [p, k] of who === 'lucia' ? [['bra', 'chest'], ['briefs', 'hips']] : [['briefs', 'hips']]) if (!clothes.some(c => covers(c[2])[k]) || (k === 'hips' && !has('briefs') && clothes.some(c => c[0] === 'dress' || /skirt/.test(c[1].model)))) { const it = plain(p), [m, look] = await Promise.all([mesh(it.m), lookOf(it)]); if (mine !== turn) return; clothes.push(['plain' + p, it, m, look]); }
+  head = { m: bodies[0][0], look: bodies[0][1], skin: b.skin };
   view.clear(); bodies.forEach(([m, look], i) => view.set('skin' + i, i ? m : shaped(m), b.skin, { look, gloss: .05, back: i ? BACK.skin : 0 }));
   const [l, h] = eyes.box; view.set('eyes', eyes, [.8, .8, .8], { look: eyeLook, gloss: .5, ball: eyeLook.print ? [0, 0, 0, 0] : [h[0] - (h[2] - l[2]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2, 1] });
   for (const [p, it, m, look] of clothes) view.set(p + it.id, m, tint(it, p), { look, back: BACK[p.replace('plain', '')] ?? 0, gloss: /leather|latex|glasses|shades/i.test(it.name + it.variant + it.model) ? .35 : .04 });

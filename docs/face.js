@@ -31,5 +31,5 @@ export async function read(file) {
   const eyes = [[468, 469, 471], [473, 474, 476]].map(([c, a, b]) => irisColour(rgba, w, h, pts[c].x * w, pts[c].y * h, ring(c, a, b))).filter(Boolean);
   const eye = eyes.length === 2 ? [0, 1, 2].map(i => Math.round((parseInt(eyes[0].slice(i * 2, i * 2 + 2), 16) + parseInt(eyes[1].slice(i * 2, i * 2 + 2), 16)) / 2).toString(16).padStart(2, '0')).join('') : eyes[0] ?? null;
   const all = sliders(m), face = Object.fromEntries(Object.entries(all).filter(([k]) => SHOWN.has(k)));
-  return { face, held: Object.keys(all).filter(k => !SHOWN.has(k)), eye, measures: m };
+  return { face, all, held: Object.keys(all).filter(k => !SHOWN.has(k)), eye, measures: m };
 }

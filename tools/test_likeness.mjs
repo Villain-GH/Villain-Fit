@@ -55,6 +55,7 @@ for (const [k, , , lo, hi] of RULES) if (k in s) assert.ok(s[k] >= lo && s[k] <=
 const out = put('villain-wear character 2\nname A\nwho lucia\nsex female\n---\nface nose_w 0.1\nface ear_s 0.2\neye 112233\npiece 1 2 X\n', { nose_w: 0.15, eye_s: -0.05 }, 'aabbcc');
 assert.equal(out, 'villain-wear character 2\nname A\nwho lucia\nsex female\n---\nface ear_s 0.2\npiece 1 2 X\nface nose_w 0.15\nface eye_s -0.05\neye aabbcc\n');
 assert.equal(put('a\n---\neye 112233\n', {}, null), 'a\n---\neye 112233\n');
+assert.equal(put('a\n---\nface ear_s 0.2\nface nose_w 0.3\neye 112233\n', { nose_w: 0.1 }, null, true), 'a\n---\neye 112233\nface nose_w 0.1\n', 'a full set replaces every face line');
 
 // 7. iris colour: a brown ring with a white light spot and a black pupil gives brown
 const W = 60, rgba = new Uint8ClampedArray(W * W * 4);
