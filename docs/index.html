@@ -45,7 +45,11 @@
   <p class="small">One face only. A plain ID or passport style photo is the best. Glasses with clear lenses are fine, a smile is fine, a neutral face reads best.</p>
   <div class="row"><button id="pick" class="main">Choose a photo</button><button id="tipsx" class="side">Cancel</button></div>
 </dialog>
-<aside id="face"><button id="photo" class="side">Face from a photo</button><p id="faceSay" role="status"></p></aside>
+<aside id="face">
+  <p id="faceSay" role="status"></p>
+  <div id="out" hidden><input id="cname" type="text" value="My face" maxlength="40" aria-label="Character name"><button id="save" class="side">Save into the game</button><button id="dl" class="side">Download file</button></div>
+  <div class="line"><span id="who" role="group" aria-label="Character"><button class="side" data-who="lucia" aria-pressed="true">Lucia</button><button class="side" data-who="jason" aria-pressed="false">Jason</button></span><button id="photo" class="side">Face from a photo</button></div>
+</aside>
 <input id="folder" type="file" webkitdirectory hidden><input id="photofile" type="file" accept="image/*" hidden><input id="file" type="file" accept=".txt" hidden>
 </body>
 </html>

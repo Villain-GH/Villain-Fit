@@ -96,3 +96,16 @@ export function put(text, face, eye) {
   while (keep.length && keep.at(-1) === '') keep.pop();
   return [...keep, ...lines(face, eye)].join('\n') + '\n';
 }
+
+/** A character file made of nothing but a face: who it is for (`lucia` or `jason`), its sliders and its eye colour. */
+export function character(name, who, face, eye) {
+  const w = who === 'jason' ? 'jason' : 'lucia', clean = [...String(name)].filter(c => !/\p{Cc}/u.test(c)).slice(0, 80).join('').trim() || 'Face from a photo';
+  return ['villain-wear character 2', `name ${clean}`, `who ${w}`, `sex ${w === 'jason' ? 'male' : 'female'}`, '---', ...lines(face, eye)].join('\n') + '\n';
+}
+
+/** Villain Wear's own rule for a character's file name (cac_core::impex::file_name): letters, digits, space - _ ( ) only. */
+export function fileName(name) {
+  let o = [...String(name)].slice(0, 60).map(c => /^[A-Za-z0-9 _()-]$/.test(c) ? c : '_').join('').replace(/^[ _]+|[ _]+$/g, '');
+  if (['CON', 'PRN', 'AUX', 'NUL', ...Array.from({ length: 9 }, (_, i) => 'COM' + (i + 1)), ...Array.from({ length: 9 }, (_, i) => 'LPT' + (i + 1))].includes(o.toUpperCase())) o = '_' + o;
+  return (o || 'character') + '.txt';
+}

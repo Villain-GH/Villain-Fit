@@ -1,5 +1,5 @@
 // node tools/test_likeness.mjs : the maths of docs/likeness.js on a made-up face (no picture, no browser).
-import { measure, sliders, put, irisColour, RULES } from '../docs/likeness.js';
+import { measure, sliders, put, irisColour, RULES, character, fileName } from '../docs/likeness.js';
 import assert from 'node:assert/strict';
 
 // An average face drawn from RULES' own norms, eye-to-eye distance 1, y down, nose tip at 0,0.
@@ -64,4 +64,8 @@ for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
   rgba.set([...c, 255], i);
 }
 assert.equal(irisColour(rgba, W, W, 30, 30, 20), '6e4628');
+// 8. the character file for Lucia and Jason, and the file name rule of cac_core::impex::file_name
+assert.equal(character('Me', 'jason', { nose_w: 0.15 }, 'aabbcc'), 'villain-wear character 2\nname Me\nwho jason\nsex male\n---\nface nose_w 0.15\neye aabbcc\n');
+assert.match(character('', 'whatever', {}, null), /^villain-wear character 2\nname Face from a photo\nwho lucia\nsex female\n---\n$/);
+assert.equal(fileName('Ab:c.d/e'), 'Ab_c_d_e.txt'); assert.equal(fileName('con'), '_con.txt'); assert.equal(fileName('  __ '), 'character.txt'); assert.equal(fileName('My face (2)'), 'My face (2).txt');
 console.log('likeness: all passed');
