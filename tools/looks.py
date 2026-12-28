@@ -49,8 +49,8 @@ for it in models['items']:
     if r['decal'] and (t := texture(r['decal'][0])) is not None:
         ref, man = r['decal']; art = shade.is_srgb(man) and bool(r['flags'] & 0x880)
         if ref not in border: border[ref] = clear_border(ref)
-        # 1: one print on the chest, when the garment's own layout is not a single sheet (the page looks at that)
-        look += [t, [] if art else [hexa(c[:3]) for c in r['decal_cols']], int(not r['flags'] & 0x880 and not any(c[3] for c in r['decal_cols'][1:]) and border[ref])]
+        # 1: one print on the chest, when the artwork leaves the sheet's border clear (a logo, not an all-over sheet) and the garment's own layout is not a single sheet (the page looks at that). A second print colour does not make it a sheet (12-28: POLLO DIABLO tee)
+        look += [t, [] if art else [hexa(c[:3]) for c in r['decal_cols']], int(not r['flags'] & 0x880 and border[ref])]
     looks[it[0]] = look
 out = {'files': files, 'tex': tex, 'relief': {k: v for k, v in relief.items() if v is not None}, 'sheet': {k: v for k, v in sheet.items() if v is not None}, 'skin': skin, 'looks': looks}
 p = HERE + '/../docs/data/looks.json'; json.dump(out, open(p, 'w'), separators=(',', ':'))
