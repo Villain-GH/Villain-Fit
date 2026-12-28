@@ -19,6 +19,8 @@ You need your own copy of the game, version 1.0.2.1. The page reads the models f
 
 **Hair:** the strands are the game's own guide strands, thickened into about 9,000 ribbons, shaded darker at the root. The game curls its child strands by rules the page cannot read, so styles the game itself names `wavy` or `curly` get waves of an estimated size (`CURL` in `docs/decode.js`); `straight` ones are left as they are. It is a stand-in, not the game's hair.
 
+**Makeup & Nails:** fingernails, nails and toenails draw on the figure (they are real meshes in the game). Brows and lashes do not: in the game they are strand data like hair and the page has no index for it yet, and their mesh is a one-triangle placeholder. Lipstick, eyeshadow, eyeliner and blush do not draw yet: the game's table for them has not been found.
+
 Colours are close guesses for now, without prints. Brows, makeup, tattoos and body sliders are not in yet.
 
 ## License
