@@ -13,9 +13,9 @@
   const moved = pos(); r.moved = same(start, moved) / 3; r.faceTextHasJaw = /face jaw_s /.test(m.faceText()); r.faceTextHasBone = /face head_w /.test(m.faceText()); r.saveShown = !document.getElementById('out').hidden;
   m.give(''); m.x.face_load(); await wait(700); r.backToStart = same(start, pos()) === 0;
   m.give('face jaw_s 0.5\nface chin_w 0.5\nface nose_w 0.5\nface head_w 0.4\n'); m.x.face_load(); await wait(300);
-  // click "Face" on the rail (the menu fills the window: the rail's Face entry sits at about x 70, y 157 of a 1400 x 900 window)
+  // click "Face" on the rail (the menu fills the window: the rail's Face entry sits at about x 70, y 117 of a 1400 x 900 window)
   const q = m.c.width / innerWidth, at = (x, y, down, press) => m.x.pointer(x * q, y * q, down, press, 0);
-  at(70, 157, 0, 0); await wait(150); at(70, 157, 1, 1); await wait(100); at(70, 157, 0, 0); await wait(600);
+  at(70, 117, 0, 0); await wait(150); at(70, 117, 1, 1); await wait(100); at(70, 117, 0, 0); await wait(600);
   r.tab = m.x.tab() & 0xffff; r.text = m.faceText(); r.keys = ['jaw_s', 'chin_w', 'nose_w', 'head_w'].map(k => new RegExp('face ' + k + ' ').test(r.text));
   document.title = 'done'; return r;
 })()

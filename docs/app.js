@@ -7,13 +7,13 @@ async function show() { try { const missing = await figure.dress(view, ...now); 
 const on = { // what the menu tells the page
   worn(who, ids) { now = [who, ids]; showWho(who); menu.stock(figure.stockOf(ids)); if (view) show(); },
   colours(c) { figure.setColours(c); if (view && figure.ready()) figure.recolour(view); },
-  tab(i) { view?.frame(...(NEAR[i] ?? WHOLE)); },
+  tab() { view?.frame(...HEAD); },
   face(text) { setFaceNow(text); },
   file(name, text) { download(name, faceNow || looked ? put(text, faceObj(faceNow), eyeNow(), true) : text); },
   pick() { $('file').value = ''; $('file').click(); },
 };
 const started = (async () => { const first = await figure.tables(); menu = await Menu.open($('menu'), [first.lucia, first.jason], on); await new Promise(requestAnimationFrame); place(); $('start').hidden = false; for (const b of $('who').children) b.disabled = false; addEventListener('resize', () => requestAnimationFrame(place)); })().catch(e => { $('start').hidden = false; say('The menu did not start: ' + e.message); });
-export async function begin(source, near) { await started; say('Reading your game files...'); const wrong = await figure.files(source, near); if (wrong) return say(wrong); $('start').hidden = true; view ??= new View($('view')); view.frame(...(NEAR[menu.x.tab()] ?? WHOLE)); await show(); }
+export async function begin(source, near) { await started; say('Reading your game files...'); const wrong = await figure.files(source, near); if (wrong) return say(wrong); $('start').hidden = true; view ??= new View($('view')); await figure.prepareShot(); view.frame(...HEAD); await show(); }
 const start = f => f === undefined ? 0 : f ? begin(new FileSource(f.game), f.near) : say('No packs.rpf in there. Choose the folder the game is in.');
 $('choose').onclick = async () => { try { start(await choose($('folder'))); } catch { say('Your browser could not open that folder. Drop it here instead.'); } };
 $('file').onchange = async () => $('file').files[0] && menu.read(await $('file').files[0].text());
@@ -31,14 +31,22 @@ $('tips').addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(
 async function readPhoto(f) {
   dsay('Reading the face...'); faceSay('Reading the face...'); $('dres').hidden = true; $('duse').hidden = true;
   try {
-    const { read } = await import('./face.js'), r = await read(f), n = Object.keys(r.all).length, name = who() === 'jason' ? 'Jason' : 'Lucia';
-    looked = r; setFaceNow(menu.faceLoad(lines(r.all, null).join('\n'))); menu.eyeSet(r.eye);
+    const { read } = await import('./face.js'), r = await read(f), name = who() === 'jason' ? 'Jason' : 'Lucia';
+    // With the game folder open the sliders are fitted to the photo by comparing landmarks on the photo and on the render; without it, a rougher guess from the proportions.
+    let fitted = null; if (figure.ready() && r.pts) { dsay('Fitting the face...'); try { fitted = await (await import('./fit.js')).fit(r, (b, t) => menu.deform(b, t), dsay); } catch (e) { fitted = null; } }
+    const sliders = fitted ? fitted.values : r.all, n = Object.keys(sliders).length;
+    looked = r; setFaceNow(menu.faceLoad(lines(sliders, null).join('\n'))); menu.eyeSet(r.eye);
+    // The skin tone and the hair colour follow the photo too, unless that is switched off (lighting can fool them).
+    const css = c => `rgb(${c.join()})`, hexOf = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); let skinSay = '', hairSay = '';
+    if ($('dmatch').checked && r.skin) { const k = figure.matchSkin(r.skin, who()); menu.skinSet(k.tone, k.warmth, k.head, k.upper, k.lower); skinSay = `Skin tone ${k.tone}, warmth ${k.warmth}`; $('dskin').style.background = css(r.skin); }
+    if ($('dmatch').checked && r.hair) { menu.hairSet(r.hair); hairSay = 'Hair colour'; $('dhair').style.background = css(hexOf(r.hair)); }
+    $('dskinp').hidden = !skinSay; $('dskint').textContent = skinSay; $('dhairp').hidden = !hairSay; $('dhairt').textContent = hairSay; $('skinf').hidden = !skinSay;
     const seen = figure.ready(); if (seen) { await show(); view.yaw = 0; view.pitch = .02; view.frame(...HEAD); }
     $('dface').getContext('2d').drawImage(r.preview, 0, 0, 120, 150);
-    $('dsum').textContent = `${n} face slider${n === 1 ? '' : 's'} set for ${name}.`;
+    $('dsum').textContent = `${n} face slider${n === 1 ? '' : 's'} set for ${name}.` + (fitted ? ` The shape of the head differs from your face by ${fitted.after}% of its width, from ${fitted.before}% before the fit.` : ' A rough guess from the proportions: choose your game folder for a fit.');
     $('deye').hidden = $('deyet').hidden = !r.eye; if (r.eye) { $('deye').style.background = '#' + r.eye; $('deyet').textContent = 'Eye colour'; }
     $('dres').hidden = false; $('duse').hidden = false; $('pick').textContent = 'Choose another photo'; $('duse').scrollIntoView({ block: 'nearest' });
-    const gameOnly = Object.keys(r.all).filter(k => ['iris_s', 'pupil_s', 'teeth_s'].includes(k)); dsay((seen ? (figure.faceNote || (gameOnly.length ? `The head on the page shows every slider except ${gameOnly.join(', ')}, which ${gameOnly.length === 1 ? 'shows' : 'show'} in the game only.` : 'The head on the page shows every slider.')) : 'Choose your game folder to see the head.') + ' Adjust them in the Face and Eyes tabs, then save.');
+    const gameOnly = Object.keys(sliders).filter(k => ['iris_s', 'pupil_s', 'teeth_s'].includes(k)); dsay((seen ? (figure.faceNote || (gameOnly.length ? `The head on the page shows every slider except ${gameOnly.join(', ')}, which ${gameOnly.length === 1 ? 'shows' : 'show'} in the game only.` : 'The head on the page shows every slider.')) : 'Choose your game folder to see the head.') + ' Adjust them in the Face and Eyes tabs, then save.');
     faceSay(`Face from your photo for ${name}: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''}. Adjust them in the Face tab, then save.` + (saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'));
   } catch (e) { dsay(e.message || 'The face could not be read.'); faceSay(e.message || 'The face could not be read.'); }
 }
@@ -62,5 +70,7 @@ $('save').onclick = async () => {
   catch (e) { faceSay(e.name === 'AbortError' ? 'No folder picked. Nothing was saved.' : 'It could not be saved there: ' + e.message); }
   folderKnown();
 };
+const MODELS = { lucia: '6b13b6b43f959856', jason: 'fbf1dae41545b75d' };
+$('skinf').onclick = () => { download(`villain-wear-skin-${MODELS[who()]}.txt`, menu.skinText()); faceSay('Downloaded the skin tone file. Put it in Villain Wear\'s data folder (not in villain-wear-characters), replacing the one for this character if there is one.'); };
 $('forget').onclick = async () => { await saver.forget(); folderKnown(); faceSay('Folder forgotten. The next save asks for it again.'); };
 $('dl').onclick = () => { download(fileName(named()), made()); faceSay('Downloaded. Put the file in villain-wear-characters (in Villain Wear\'s data folder), then Import in the game.'); };

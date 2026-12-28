@@ -1,27 +1,34 @@
 # Villain Fit
 
-A character creator in your browser, made for [Villain Wear](https://github.com/Villain-GH/Villain-Wear): [villain.fit](https://villain.fit)
+A face tool for [Villain Wear](https://github.com/Villain-GH/Villain-Wear), in your browser: [villain.fit](https://villain.fit)
 
-1. Choose your game folder, or drop it on the page.
-2. Dress Lucia or Jason.
-3. Press **Save character**, put the file in Villain Wear's `villain-wear-characters` folder and import it in the game.
+Make Lucia or Jason look like a face, then take the result into the game. Clothes, hairstyles, tattoos, makeup and outfits are done in the game, not here.
 
-**Face from a photo** (button at the bottom left of the figure): one dialog does it all. Choose Lucia or Jason, see what a good photo is, then choose or drop the picture; the dialog shows the face it found, the eye colour and how many sliders it set, and the sliders and eye colour land in the Face and Eyes tabs. The page reads a straight-on portrait and the page reads the shape of the face and the eye colour, on your PC, with Google's MediaPipe Face Landmarker (Apache-2.0, `docs/face/`; its usage metrics are switched off, see `docs/face/CHANGES.txt`). It fills in the 12 sliders it can measure, out of 34, in the Face tab. The head on the page shows the ones that move its own vertices: the sculpt is Villain Wear's own code (`face_deform` in `menu.wasm`) run on the game's own head vertices from your game folder, positions only, as the mod does. Choose a name and Lucia or Jason, then Save into the game (Chrome, Edge, Brave on https) or Download file; in the game, Saved outfits, Import. It is a rough likeness (`docs/likeness.js`).
+1. Choose your game folder, or drop it on the page. The page reads the head from your own copy of the game.
+2. **Face from a photo**: choose Lucia or Jason, then a straight-on picture. The page fits the face sliders to it, and sets the eye colour, the skin tone and the hair colour (each can be switched off).
+3. Adjust anything in the **Skin**, **Face**, **Eyes** and **Hair** (colour) tabs.
+4. Save the character into the game's `villain-wear-characters` folder (Chrome, Edge, Brave on https) or download it; in the game, Saved outfits, Import. Skin tone has its own small file (`Skin tone file`), because the character file has no skin lines.
 
-**Face tab:** the menu's own Face tab works here as in the game, with all 34 sliders. A photo fills them in, and you can adjust any of them before you save. The head on the page follows the 17 that move the head's own vertices (jaw, chin, cheeks, nose, lips, mouth), using the mod's own sculpt code. The other 17 turn skeleton bones. The page does not have the skeleton, but it has the head's skin weights, so it moves the head, ear, throat, neck and back-of-head sliders on the mesh the way the bones would (pivots are the weighted centres of each bone's vertices, an estimate), and turns the eyes about their own middles. Hats, hair and the eyes follow the head bone. Iris size, pupil size and teeth size have nothing to turn on the page (the iris and pupil are painted on the eye texture, the teeth are not drawn); they are saved in the file and show in the game.
+- **Nothing is uploaded.** No cookies, no accounts, no statistics. The photo is read on your PC. A reload forgets everything, with one exception: "Save into the game" remembers which folder you picked, in this browser only (IndexedDB holds the folder handle, not a file or a path). "Forget folder" removes it.
+- **No game files here.** This repository has only code and numbers: a list of piece names and where each one lies in the game's own file, the palette index of each face bone, and the typical colour of each skin sheet.
 
-You need your own copy of the game, version 1.0.2.1. The page reads the models from it on your PC.
+## How the photo becomes a face
 
-- **Nothing is uploaded.** No cookies, no accounts, no statistics. A reload forgets everything, with one exception: "Save into the game" remembers which folder you picked, in this browser only (IndexedDB holds the folder handle, not a file or a path). "Forget folder" removes it.
-- **No game files here.** This repository has only code, and a list of piece names and where each one lies in the game's own file.
+- **Landmarks.** Google's MediaPipe Face Landmarker (Apache-2.0, `docs/face/`; its usage metrics are switched off, see `docs/face/CHANGES.txt`) finds 468 points on the photo.
+- **The fit** (`docs/fit.js`). The page renders the head for a set of sliders, finds the landmarks on the render the same way, lines the two shapes up (move, turn, scale) and moves 19 sliders until they agree: a bounded ridge fit, linearised by finite differences and repeated three times. The landmark finder's habits cancel, because it reads both pictures. Depth sliders (jaw forward, chin forward, nose bridge, head depth) cannot be seen from the front and stay at 0. Without the game folder, a rougher guess from proportions (`docs/likeness.js`) stands in.
+- **Limits.** The base head is the game's own and its skin texture cannot change: a photo moves the shape, the colours and the size of features, not the age, the pores or the brows. A selfie lens makes noses and chins larger than they are; the ridge keeps sliders from chasing that.
+- **Eye colour.** The game's own rule (`recolour_own_eye`): the eye texture's alpha is the iris mask, the pupil and white stay. The iris mean per eye texture is measured once (`tools/iris_y.py`).
+- **Skin tone.** The mod's ten named tones pair a tone and a warmth with a skin colour; the page blends them by distance to colour any tone and warmth, and finds the tone and warmth whose skin, on the character's own skin sheet (`tools/skin_base.py`), looks like the skin sampled from forehead and cheeks. Lighting in the photo can fool it: the checkbox turns it off, and the Skin tab adjusts it.
+- **Hair colour.** The colour above the forehead, as the base colour of the game's own root-to-tip ramps (`haircol::stops` and `bake_ramp`); tips, streaks, highlights and lowlights are in the Hair tab.
 
-**Colour panels:** the menu's Eyes, Hair and Garment Dye panels work here and the figure follows them. Eyes use the game's own iris rule (`recolour_own_eye`: the eye texture's alpha is the iris mask, the pupil and white stay), with the iris mean measured once per eye texture (`tools/iris_y.py`). A dye sets a piece's base colour and its pattern layers' colours; prints keep their own. Hair draws through the game's own root-to-tip colour ramps (`haircol::stops` and `bake_ramp`, exported by `menu.wasm`), so base and tips are the game's colours; the streak, highlight and lowlight strands use the same ramps, but how many strands of each kind a style has is an estimate. Beard and brows are not drawn yet.
+## The sliders on the head
 
-**Hair:** the strands are the game's own guide strands, thickened into about 9,000 ribbons, shaded darker at the root. The game curls its child strands by rules the page cannot read, so styles the game itself names `wavy` or `curly` get waves of an estimated size (`CURL` in `docs/decode.js`); `straight` ones are left as they are. It is a stand-in, not the game's hair.
+- The 17 mesh sliders (jaw, chin, cheeks, nose, lips, mouth) run Villain Wear's own head sculpt (`face_deform` in `menu.wasm`) on the game's head vertices, as the mod does.
+- The other bone sliders move the mesh by the head's skin weights (decoded from the game's file, `tools/rig.py`): head width, height and depth, ears, throat, neck, back of the head; the eyes turn about their own middles; hair, hats and eyes follow the head bone. The pivots are the weighted centres of each bone's vertices, an estimate: the skeleton's rest poses were not found. Iris, pupil and teeth size have nothing to turn on the page and show in the game only.
 
-**Makeup & Nails:** fingernails, nails and toenails draw on the figure (they are real meshes in the game). Brows and lashes do not: in the game they are strand data like hair and the page has no index for it yet, and their mesh is a one-triangle placeholder. Lipstick, eyeshadow, eyeliner and blush do not draw yet: the game's table for them has not been found.
+## Tests
 
-Colours are close guesses for now, without prints. Brows, makeup, tattoos and body sliders are not in yet.
+`node tools/test_likeness.mjs` runs on its own. The rest (`tools/test_*.js`) run in a headless browser against a local server: `python3 tools/serve.py 8765`, then `node tools/shot.mjs http://127.0.0.1:8765/ out.png 1400 900 tools/test_facetab.js <game folder>`. `test_photo.js` needs a photo of a face as `docs/_photo.jpg` (git-ignored, never commit it).
 
 ## License
 [GPL-3.0-or-later](LICENSE)

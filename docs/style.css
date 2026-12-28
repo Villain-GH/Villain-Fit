@@ -35,3 +35,4 @@ h1{font-size:36px;letter-spacing:.03em}
 #tips #dsay{margin:8px 0 0;min-height:1.2em}
 #dres{display:flex;gap:14px;align-items:center;margin-top:10px}#dres[hidden]{display:none}#dface{width:96px;height:120px;border-radius:10px;border:3px solid #5fbf7a;background:#000}#dres p{margin:4px 0}
 .sw{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid #fff6;vertical-align:middle}
+#tips .chk{display:block;margin:10px 0 0;font-size:14px;color:var(--text)}#tips .chk input{margin-right:6px}

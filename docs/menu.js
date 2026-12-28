@@ -21,9 +21,15 @@ export class Menu {
   colours() {
     if (!this.x.colours) return null; const b = this.took(this.x.colours()), d = new DataView(b.buffer), rgb = i => b[i] ? [b[i + 1], b[i + 2], b[i + 3]] : null, n = d.getUint32(12, true), dyes = new Map();
     for (let i = 0; i < n; i++) { const o = 16 + 8 * i; dyes.set(d.getUint32(o, true).toString(16).padStart(8, '0'), [b[o + 4], b[o + 5], b[o + 6]]); }
-    const at = 16 + 8 * n, ramps = [0, 1].map(t => b.slice(at + 192 * t, at + 192 * (t + 1)));
-    return { key: b.join(), eye: rgb(0), hair: [rgb(4), rgb(8)], ramps, dyes };
+    const at = 16 + 8 * n, ramps = [0, 1].map(t => b.slice(at + 192 * t, at + 192 * (t + 1))), skin = Array.from({ length: 9 }, (_, i) => d.getFloat32(at + 384 + 4 * i, true));
+    return { key: b.join(), eye: rgb(0), hair: [rgb(4), rgb(8)], ramps, skin, dyes };
   }
+  /** The Skin tab: tone, warmth and the head, upper body and lower body amounts. */
+  skinSet(tone, warmth, head = 0, upper = 0, lower = 0) { this.x.skin_set?.(tone, warmth, head, upper, lower); }
+  /** The skin tone as the character's skin file text. */
+  skinText() { return this.x.skin_text ? new TextDecoder().decode(this.took(this.x.skin_text())) : ''; }
+  /** The photo's hair colour (hex rrggbb) as the hair colour of the head. */
+  hairSet(hex) { if (hex) this.x.hair_set?.(parseInt(hex, 16)); }
   /** The photo's eye colour (hex rrggbb) into the Eyes tab; null puts back the character's own. */
   eyeSet(hex) { this.x.eye_set?.(hex ? parseInt(hex, 16) : 0x1000000); }
   /** Tells the menu what each of these worn pieces is before any dye: [[item number, 0xRRGGBB], ...]. */

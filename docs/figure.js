@@ -6,7 +6,7 @@ const PLACE = { Hair: 'hair', Tops: 'top', Jackets: 'jacket', Bottoms: 'bottom',
 const BACK = { skin: .016, bra: .011, briefs: .011, suit: .009, bottom: .005, top: .006, shoes: .003, hair: .004, gloves: .003, nails: .004, toenails: .004 };
 const BODY = { lucia: { skin: [0.316, 0.180, 0.117], parts: ['player_story000_00_head_fr1_lat_000_m', 'hand_fr1_000_full'], eyes: 'player_story000_00_head_fr1_lat_000_m_eyes', legs: 'feet_fr1_000_shortshigh_a02', bare: 'feet_fr1_000_full' }, jason: { skin: [0.369, 0.190, 0.133], parts: ['player_story000_01_head_mr1_cau_000_m', 'hand_mr1_000_nude_cull'], eyes: 'player_story000_01_head_mr1_cau_000_m_eyes', legs: 'feet_mr1_000_shortsmid_a02', bare: 'feet_mr1_000_nude_cull' } };
 const FIRST = { lucia: [/^hair.*ponytail/, /^tshirtcrewneck_fr1_033/, /^pantsjeans_fr1_/, /^shoessneakers_fr1_050/], jason: [/^haircrew_mr1_000/, /^tshirtcrewneck_mr1/, /^pantsjeans_mr1_/, /^shoessneakers_mr1_/] };
-let data, looks, rig, src, cloth = [], who = 'lucia', worn = [], turn = 0; const cache = new Map();
+let data, looks, rig, skinBase, src, cloth = [], who = 'lucia', worn = [], turn = 0; const cache = new Map();
 
 function prepare(d) {
   const tabOf = Object.fromEntries(Object.entries(TABS).flatMap(([t, cs]) => cs.map(c => [c, t]))), n = {}, groups = new Map(), byId = new Map(), items1 = new Map();
@@ -38,7 +38,7 @@ const PLAIN = { lucia: { bra: 'brasports_fr1_005_regular_ws00_full', briefs: 'un
 const pick = (sex, place, re) => data.groups.filter(g => g.sex === sex && g.place === place).flatMap(g => g.items).find(i => re.test(i.model));
 /** The tables; what each lead starts in, as item ids. */
 export async function tables() {
-  const get = n => fetch(`data/${n}.json`).then(r => r.json()); [data, looks, rig] = await Promise.all([get('models').then(prepare), get('looks'), get('rig')]);
+  const get = n => fetch(`data/${n}.json`).then(r => r.json()); [data, looks, rig, skinBase] = await Promise.all([get('models').then(prepare), get('looks'), get('rig'), get('skin')]);
   return Object.fromEntries(Object.keys(FIRST).map(w => [w, FIRST[w].map((re, i) => pick(w, ['hair', 'top', 'bottom', 'shoes'][i], re)?.id).filter(Boolean)]));
 }
 /** The player's files. null = ready, else what is wrong. */
@@ -69,7 +69,27 @@ function sculptHead(m) {
 }
 // What the player chose in the menu's colour panels, on the parts: hair colour, garment dye, eye colour. The menu's wasm holds the choices
 // (`colours`); this only paints them. A dye sets the piece's base colour and its pattern layers' colours, so prints keep their own.
-let chosen = { eye: null, hair: [null, null], ramps: [null, null], dyes: new Map() }; const first = new WeakMap(), toLinear = c => c.map(x => (x / 255) ** 2.2);
+// Skin tone. The mod's ten named tones each pair a tone and a warmth with the skin colour they give; the colour of any tone and warmth is the nearest of
+// those weighted by distance. The skin of the figure is its own texture times a grade: the colour of the tone over the colour of tone 0, warmth 0.
+const SKIN_PRESETS = [[-60, -10, 243, 220, 210], [-42, 0, 236, 201, 180], [-25, 5, 224, 181, 150], [-8, 10, 212, 162, 126], [10, 30, 201, 147, 98], [25, 10, 176, 133, 92], [40, 30, 161, 112, 71], [55, 35, 132, 89, 55], [85, 0, 102, 66, 45], [70, 15, 69, 44, 32]];
+function skinRgb(t, w) {
+  let sw = 0; const a = [0, 0, 0];
+  for (const [pt, pw, r, g, b] of SKIN_PRESETS) { const d2 = (t - pt) ** 2 + (w - pw) ** 2; if (d2 < 1e-6) return [r, g, b]; const k = d2 ** -1.5; sw += k; a[0] += k * r; a[1] += k * g; a[2] += k * b; }
+  return a.map(v => v / sw);
+}
+const lin255 = c => c.map(v => (v / 255) ** 2.2), SKIN0 = lin255(skinRgb(0, 0));
+const skinGrade = (t, w) => lin255(skinRgb(t, w)).map((v, i) => v / SKIN0[i]);
+/** The tone, warmth and head, upper and lower amounts that give the skin `rgb` (sRGB 0..255, as seen on a face) to the lead `who`. */
+export function matchSkin(rgb, who) {
+  const target = lin255(rgb), best = (zone, wFixed) => {
+    const base = lin255(skinBase[who][zone]), want = target.map((v, i) => Math.log(v / base[i])); let b = { e: 1e9 };
+    for (let t = -60; t <= 90; t++) for (let w = wFixed ?? -15; w <= (wFixed ?? 40); w++) { const g = skinGrade(t, w), e = g.reduce((s, v, i) => s + (Math.log(v) - want[i]) ** 2, 0); if (e < b.e) b = { e, t, w }; }
+    return b;
+  };
+  const head = best('head'), up = best('upper', head.w), lo = best('lower', head.w), amt = z => Math.max(-100, Math.min(100, z.t - head.t));
+  return { tone: head.t, warmth: head.w, head: 0, upper: amt(up), lower: amt(lo) };
+}
+let chosen = { eye: null, hair: [null, null], ramps: [null, null], skin: null, dyes: new Map() }; const first = new WeakMap(), toLinear = c => c.map(x => (x / 255) ** 2.2);
 export function setColours(c) { chosen = c; }
 export function recolour(view) {
   for (const [p, it] of worn) {
@@ -79,6 +99,7 @@ export function recolour(view) {
     if (p === 'hair') part.ramp = chosen.hair[0] && chosen.ramps?.[0] ? view.ramp(chosen.ramps[0]) : null;
     if (was.lc) { part.lc = dye ? Float32Array.from(was.lc, (x, i) => i % 4 < 3 && was.lc[i - i % 4 + 3] > 0 ? toLinear(dye)[i % 4] : x) : was.lc; }
   }
+  if (chosen.skin) { const [tone, warmth, head, upper, lower, wet, sweat] = chosen.skin; [['skin0', head], ['skin1', upper], ['skin2', lower]].forEach(([k, amt]) => { const part = view.parts.get(k); if (part) { part.grade = skinGrade(tone + amt, warmth); part.gloss = .05 + .4 * wet / 100 + .2 * sweat / 100; } }); }
   const eyes = view.parts.get('eyes'); if (eyes) { eyes.iris = chosen.eye ? [...chosen.eye.map(x => x / 255), 1] : [0, 0, 0, 0]; eyes.irisY = looks.iris?.[looks.skin[BODY[who].eyes][0]] ?? 1; }
   view.draw();
 }
@@ -144,6 +165,24 @@ function eyed(m, v) {
   return { ...m, pos };
 }
 let eyesNow = null;
+// A picture of the head alone, front on, for the sliders in `text`: the page looks at it the way it looks at a photo (fit.js). Its own canvas and view, so the
+// figure on the page does not move. `run`: Menu.deform.
+let shot = null;
+/** Makes the render view now. It has to exist before the landmark finder starts: a view made after it renders nothing the finder can see. */
+export async function prepareShot() { if (!shot) { const { View } = await import('./view.js'), c = document.createElement('canvas'); c.width = 480; c.height = 600; shot = new View(c); } }
+export async function headShot(text, run) {
+  if (!head) return null;
+  await prepareShot();
+  const old = sculpt, note = faceNote; sculpt = text ? { text, run } : null;
+  try {
+    const m = shaped(head.m), [lo, hi] = [head.m.box[0][2], head.m.box[1][2]];
+    shot.set('skin0', m, head.skin, { look: head.look, gloss: .05, back: 0 });
+    if (eyesNow) shot.set('eyes', eyed(eyesNow.m, faceVals()), [.8, .8, .8], eyesNow.opts);
+    shot.head = headXf(head.m); shot.yaw = 0; shot.pitch = .02; shot.frame(lo + .01, hi + .02); shot.now();   // now(), not draw(): draw() waits for the next frame
+  } finally { sculpt = old; faceNote = note; }
+  // a plain 2D copy: the landmark finder reads that the way it reads a photo
+  const c = shot.flat ??= Object.assign(document.createElement('canvas'), { width: 480, height: 600 }), g = c.getContext('2d'); g.clearRect(0, 0, 480, 600); g.drawImage(shot.canvas, 0, 0); return c;
+}
 /** The head as the last dress drew it, so a slider can sculpt it again without dressing everything again. */
 let head = null;
 /** The Face tab moved a slider: the head again, from the sliders given to `setFace`. */
