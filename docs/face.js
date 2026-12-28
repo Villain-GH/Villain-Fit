@@ -91,12 +91,12 @@ export async function framesOfVideo(file, count = 36) {
 
 /** A picture's pose for choosing: how many degrees from straight. */
 const deg = r => r * 180 / Math.PI;
-/** Chooses up to 7 of the analysed frames: the straightest, then the ones nearest to 25 degrees to each side and 14 up and down, each at least 8 degrees from the others. */
+/** Chooses up to 7 of the analysed frames: the straightest, then the ones nearest to 38 and 25 degrees to each side and 14 up and down, each at least 14 degrees from the others. */
 function choose(frames) {
   const ok = frames.filter(f => f.pose), front = [...ok].sort((a, b) => Math.hypot(a.pose.yaw, a.pose.pitch) - Math.hypot(b.pose.yaw, b.pose.pitch))[0]; if (!front) return [];
-  const picks = [front], want = [[-25, 0], [25, 0], [0, -14], [0, 14], [-12, 0], [12, 0]];
+  const picks = [front], want = [[-38, 0], [38, 0], [-25, 0], [25, 0], [0, -14], [0, 14]];
   for (const [y, p] of want) {
-    const dy = f => Math.hypot(deg(f.pose.yaw - front.pose.yaw) - y, deg(f.pose.pitch - front.pose.pitch) - p), best = ok.filter(f => !picks.includes(f) && dy(f) < 9 && picks.every(q => Math.hypot(deg(f.pose.yaw - q.pose.yaw), deg(f.pose.pitch - q.pose.pitch)) > 8)).sort((a, b) => dy(a) - dy(b))[0];
+    const dy = f => Math.hypot(deg(f.pose.yaw - front.pose.yaw) - y, deg(f.pose.pitch - front.pose.pitch) - p), best = ok.filter(f => !picks.includes(f) && dy(f) < 10 && picks.every(q => Math.hypot(deg(f.pose.yaw - q.pose.yaw), deg(f.pose.pitch - q.pose.pitch)) > 14)).sort((a, b) => dy(a) - dy(b))[0];
     if (best) picks.push(best);
   }
   // pictures that are nearly as straight as the first add nothing to the angles but average out the landmark finder's noise: up to two more

@@ -37,3 +37,4 @@ h1{font-size:36px;letter-spacing:.03em}
 .sw{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid #fff6;vertical-align:middle}
 #tips .chk{display:block;margin:10px 0 0;font-size:14px;color:var(--text)}#tips .chk input{margin-right:6px}
 #cam{margin-top:10px}#cam[hidden]{display:none}#camv{display:block;width:100%;max-height:320px;border-radius:10px;background:#000;transform:scaleX(-1)}#cam p{margin:8px 0 0;font-size:14px;color:var(--text)}#drop span{flex:1 1 240px;font-size:13px}
+#tips .chk input[type=range]{width:180px;vertical-align:middle;margin:0 8px}

@@ -50,6 +50,7 @@
   <div id="drop"><button id="pick" class="main">Choose a photo</button><button id="vidpick" class="side">Choose a video</button><button id="camgo" class="side">Use the camera</button><span>or drop a picture, several, or a video here. Turning your head a little each way helps: the page sees the jaw and nose from the side too.</span></div>
   <div id="cam" hidden><video id="camv" playsinline muted></video><p id="camsay" role="status"></p><div class="row"><button id="camstop" class="main">Done</button><button id="camx" class="side">Cancel</button></div></div>
   <label class="chk"><input type="checkbox" id="dmatch" checked> Match the skin tone and the hair colour to the photo too</label>
+  <label class="chk">How much to change the face <input type="range" id="dstr" min="0" max="100" value="100"> <span id="dstrv">100%</span></label>
   <p id="dsay" role="status"></p>
   <div id="dres" hidden><canvas id="dface" width="120" height="150" aria-label="The face found in your photo"></canvas><div><p id="dsum"></p><p id="deyes"><span id="deye" class="sw"></span> <span id="deyet"></span></p><p id="dskinp"><span id="dskin" class="sw"></span> <span id="dskint"></span></p><p id="dhairp"><span id="dhair" class="sw"></span> <span id="dhairt"></span></p></div></div>
   <div class="row"><button id="duse" class="main" hidden>Use this face</button><button id="tipsx" class="side">Close</button></div>
