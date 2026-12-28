@@ -15,6 +15,8 @@ You need your own copy of the game, version 1.0.2.1. The page reads the models f
 - **Nothing is uploaded.** No cookies, no accounts, no statistics. A reload forgets everything, with one exception: "Save into the game" remembers which folder you picked, in this browser only (IndexedDB holds the folder handle, not a file or a path). "Forget folder" removes it.
 - **No game files here.** This repository has only code, and a list of piece names and where each one lies in the game's own file.
 
+**Colour panels:** the menu's Eyes, Hair and Garment Dye panels work here and the figure follows them. Eyes use the game's own iris rule (`recolour_own_eye`: the eye texture's alpha is the iris mask, the pupil and white stay), with the iris mean measured once per eye texture (`tools/iris_y.py`). A dye sets a piece's base colour and its pattern layers' colours; prints keep their own. Hair takes the one colour; tips, streaks and highlights are not drawn yet, nor beard and brows.
+
 Colours are close guesses for now, without prints. Brows, makeup, tattoos and body sliders are not in yet.
 
 ## License

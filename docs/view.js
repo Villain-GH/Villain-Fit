@@ -3,13 +3,14 @@ const VS = `#version 300 es
 in vec3 p; in vec3 n; in vec2 t; out vec2 T; uniform mat4 m; uniform vec3 eye; uniform float back; out vec3 N; out vec3 P;
 void main(){ N=n; P=p; T=t; vec4 a=m*vec4(p,1.), b=m*vec4(p+normalize(p-eye)*back,1.); gl_Position=vec4(a.xy,b.z/b.w*a.w,a.w); }`;
 const FS = `#version 300 es
-precision highp float; in vec3 N; in vec3 P; in vec2 T; uniform vec3 tint, eye, dc[3]; uniform sampler2D l0, l1, l2, l3, print, relief; uniform vec4 lc[4], how, at; uniform float gloss; uniform vec4 ball; out vec4 o;
+precision highp float; in vec3 N; in vec3 P; in vec2 T; uniform vec3 tint, eye, dc[3]; uniform sampler2D l0, l1, l2, l3, print, relief; uniform vec4 lc[4], how, at; uniform float gloss; uniform vec4 ball, iris; uniform float irisY; out vec4 o;
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
 void main(){ vec3 V=normalize(eye-P), n=normalize(N); if(dot(n,V)<0.) n=-n;
  vec2 q=T*3.; vec3 col=tint; vec4 a0=texture(l0,q), a1=texture(l1,q), a2=texture(l2,q), a3=texture(l3,q);
  col=how.x>0.?lin(a0.rgb):mix(col,lc[0].rgb,a0.r*lc[0].a); col=mix(col,lc[1].rgb,a1.r*lc[1].a); col=mix(col,lc[2].rgb,a2.r*lc[2].a); col=mix(col,lc[3].rgb,a3.r*lc[3].a);
  vec2 pu=how.z>0.?vec2(.5+(P.x-at.x)*3.912,.5-(P.z-at.y)*3.912):T; vec4 d4=texture(print,pu); float on=how.y>2.?1.:how.y>0.?d4.a:0.; if(how.z>0.&&(any(lessThan(pu,vec2(0.)))||any(greaterThan(pu,vec2(1.)))||N.y>0.)) on=0.;
  col=mix(col,how.y>1.?lin(d4.rgb):mix(mix(dc[0],dc[1],d4.r),dc[2],d4.b),on);
+ if(iris.w>0.&&how.y>2.){ vec3 c=d4.rgb*255.; float y=dot(c,vec3(.299,.587,.114)), hi=max(c.r,max(c.g,c.b)), sat=hi>0.?(hi-min(c.r,min(c.g,c.b)))/hi:0.; float hl=clamp((y-200.)/40.,0.,1.)*(1.-clamp((sat-.10)/.15,0.,1.)); float w=d4.a*clamp((y/irisY-.40)/.25,0.,1.)*(1.-hl); col=lin(mix(c,clamp(iris.rgb*255.*(y/irisY),0.,255.),w)/255.); }
  vec3 px=dFdx(P), py=dFdy(P); vec2 ux=dFdx(T), uy=dFdy(T); if(how.w>0.){ vec3 a=cross(py,n), b=cross(n,px), tx=a*ux.x+b*uy.x, ty=a*ux.y+b*uy.y; float big=max(dot(tx,tx),dot(ty,ty)); if(big>0.){ vec2 r=texture(relief,T).rg*2.-1.; n=normalize((tx*r.x+ty*r.y)/sqrt(big)+n*sqrt(max(1.-dot(r,r),.05))); } }
  if(ball.w>0.){ float a=acos(clamp(-normalize(P-vec3(sign(P.x)*ball.x,ball.yz)).y,-1.,1.)); col=mix(vec3(.02),mix(vec3(.12,.05,.02),vec3(.75,.72,.7),smoothstep(.46,.5,a)),smoothstep(.19,.22,a)); }
  vec3 k=normalize(vec3(-.45,-.8,.75)), f=normalize(vec3(.8,-.45,.15)), r=normalize(vec3(.35,.9,.45));
@@ -23,7 +24,7 @@ export class View {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false }); if (!gl) throw new Error('this browser has no WebGL 2');
     this.canvas = canvas; this.parts = new Map(); this.yaw = .35; this.pitch = .06; this.dist = 3.1; this.at = [0, 0, 0];
     const pr = this.pr = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(pr, x); }
-    gl.bindAttribLocation(pr, 0, 'p'); gl.bindAttribLocation(pr, 1, 'n'); gl.bindAttribLocation(pr, 2, 't'); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); this.u = Object.fromEntries(['m', 'tint', 'eye', 'gloss', 'ball', 'back', 'lc', 'dc', 'how', 'at', ...UNITS].map(n => [n, gl.getUniformLocation(pr, n)]));
+    gl.bindAttribLocation(pr, 0, 'p'); gl.bindAttribLocation(pr, 1, 'n'); gl.bindAttribLocation(pr, 2, 't'); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); this.u = Object.fromEntries(['m', 'tint', 'eye', 'gloss', 'ball', 'back', 'lc', 'dc', 'how', 'at', 'iris', 'irisY', ...UNITS].map(n => [n, gl.getUniformLocation(pr, n)]));
     gl.useProgram(pr); UNITS.forEach((n, i) => gl.uniform1i(this.u[n], i)); this.tex = new WeakMap(); this.s3 = gl.getExtension('WEBGL_compressed_texture_s3tc'); this.rg = gl.getExtension('EXT_texture_compression_rgtc'); this.b7 = gl.getExtension('EXT_texture_compression_bptc');
     this.none = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.none); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     if (still) this.draw = () => {}; else { new ResizeObserver(() => this.draw()).observe(canvas); this.mouse(); }
@@ -63,6 +64,6 @@ export class View {
     const F = 1 / Math.tan(.26), A = w / h, n = .02, fa = 20, dot = a => -(a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2]), P = (fa + n) / (fa - n), Q = -2 * fa * n / (fa - n), m = [];
     for (let k = 0; k < 4; k++) { const g = a => k < 3 ? a[k] : dot(a); m.push(F / A * g(r), F * g(u), P * g(f) + (k === 3 ? Q : 0), g(f)); }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(this.pr); gl.uniformMatrix4fv(this.u.m, false, m); gl.uniform3fv(this.u.eye, eye);
-    for (const p of this.parts.values()) { gl.uniform3fv(this.u.tint, p.col); gl.uniform1f(this.u.gloss, p.gloss); gl.uniform1f(this.u.back, p.back); gl.uniform4fv(this.u.ball, p.ball); gl.uniform4fv(this.u.lc, p.lc); gl.uniform3fv(this.u.dc, p.dc); gl.uniform4fv(this.u.how, p.how); gl.uniform4fv(this.u.at, p.at); p.units.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t ?? this.none); }); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } gl.bindVertexArray(null);
+    for (const p of this.parts.values()) { gl.uniform3fv(this.u.tint, p.col); gl.uniform4fv(this.u.iris, p.iris ?? [0, 0, 0, 0]); gl.uniform1f(this.u.irisY, p.irisY ?? 1); gl.uniform1f(this.u.gloss, p.gloss); gl.uniform1f(this.u.back, p.back); gl.uniform4fv(this.u.ball, p.ball); gl.uniform4fv(this.u.lc, p.lc); gl.uniform3fv(this.u.dc, p.dc); gl.uniform4fv(this.u.how, p.how); gl.uniform4fv(this.u.at, p.at); p.units.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t ?? this.none); }); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } gl.bindVertexArray(null);
   }
 }

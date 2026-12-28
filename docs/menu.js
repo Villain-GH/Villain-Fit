@@ -4,7 +4,7 @@ const KEYS = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3, Enter: 4, 
 export class Menu {
   /** starts: the hex item ids Lucia and Jason wear at first; on: {worn(ids), tab(i), lead(name), file(name, text), pick()} */
   static async open(canvas, starts, on) {
-    const { instance } = await WebAssembly.instantiateStreaming(fetch('menu.wasm'), {}), m = new Menu(); m.x = instance.exports; m.c = canvas; m.g = canvas.getContext('2d'); m.on = on; m.last = ['', -1, 0]; m.t = 0;
+    const { instance } = await WebAssembly.instantiateStreaming(fetch('menu.wasm'), {}), m = new Menu(); m.x = instance.exports; m.c = canvas; m.g = canvas.getContext('2d'); m.on = on; m.last = ['', -1, 0, '']; m.t = 0;
     m.x.seed(Math.random()); m.give(starts.map(s => s.join('\n')).join('\n\n')); m.size(); if (!m.x.start(canvas.width, canvas.height)) throw new Error('the menu did not start');
     m.hear(); m.pictures(); const step = t => { m.frame(t); requestAnimationFrame(step); }; requestAnimationFrame(step); return m;
   }
@@ -17,6 +17,14 @@ export class Menu {
     const k = this.x.face_deform(); return k ? new Float32Array(this.took(k).buffer) : null;
   }
   took(n) { return new Uint8Array(this.x.memory.buffer, this.x.out_ptr(), n).slice(); }
+  /** The colours the player chose: {eye: [r,g,b] | null, hair: [[r,g,b] | null, [r,g,b] | null], dyes: Map(item hex -> [r,g,b])}. */
+  colours() {
+    if (!this.x.colours) return null; const b = this.took(this.x.colours()), d = new DataView(b.buffer), rgb = i => b[i] ? [b[i + 1], b[i + 2], b[i + 3]] : null, n = d.getUint32(12, true), dyes = new Map();
+    for (let i = 0; i < n; i++) { const o = 16 + 8 * i; dyes.set(d.getUint32(o, true).toString(16).padStart(8, '0'), [b[o + 4], b[o + 5], b[o + 6]]); }
+    return { key: b.join(), eye: rgb(0), hair: [rgb(4), rgb(8)], dyes };
+  }
+  /** Tells the menu what each of these worn pieces is before any dye: [[item number, 0xRRGGBB], ...]. */
+  stock(list) { for (const [item, rgb] of list) this.x.stock?.(item, rgb); }
   /** The Face tab's sliders now, as `face key value` lines. */
   faceText() { return this.x.face_text ? new TextDecoder().decode(this.took(this.x.face_text())) : ''; }
   /** `face key value` lines into the Face tab's sliders; the lines now in them. The page is not told of this change by `on.face`: the caller has the lines. */
@@ -35,6 +43,7 @@ export class Menu {
     this.g.putImageData(new ImageData(new Uint8ClampedArray(this.x.memory.buffer, this.x.pixels(), this.c.width * this.c.height * 4), this.c.width, this.c.height), 0, 0); this.bring();
     const lead = this.x.lead(0), tab = this.x.tab(), ids = [...new Uint32Array(this.took(this.x.worn()).buffer)].map(i => i.toString(16).padStart(8, '0')), key = lead + ids.join();
     if (key !== this.last[0]) { this.last[0] = key; this.on.worn(lead === 2 ? 'jason' : 'lucia', ids); } if (tab !== this.last[1]) { this.last[1] = tab; this.on.tab(tab); }
+    const co = this.colours(); if (co && co.key !== this.last[3]) { this.last[3] = co.key; this.on.colours?.(co); }
     const fr = this.x.face_rev?.() ?? 0; if (fr !== this.last[2]) { this.last[2] = fr; this.on.face?.(this.faceText()); }
     const n = this.x.file(); if (n) { const [name, ...text] = new TextDecoder().decode(this.took(n)).split('\n'); this.on.file(name, text.join('\n')); } if (this.x.import_asked()) this.on.pick();
   }

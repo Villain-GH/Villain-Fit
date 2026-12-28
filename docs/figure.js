@@ -67,6 +67,25 @@ function shaped(m) {
   const box = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]]; for (const k of m.idx) for (let a = 0; a < 3; a++) { const p = pos[k * 3 + a]; if (p < box[0][a]) box[0][a] = p; if (p > box[1][a]) box[1][a] = p; }
   const mesh = { ...m, pos, box, blob: m.blob }; sculpted.set(m, { text: sculpt.text, mesh }); return mesh;
 }
+// What the player chose in the menu's colour panels, on the parts: hair colour, garment dye, eye colour. The menu's wasm holds the choices
+// (`colours`); this only paints them. A dye sets the piece's base colour and its pattern layers' colours, so prints keep their own.
+let chosen = { eye: null, hair: [null, null], dyes: new Map() }; const first = new WeakMap(), toLinear = c => c.map(x => (x / 255) ** 2.2);
+export function setColours(c) { chosen = c; }
+export function recolour(view) {
+  for (const [p, it] of worn) {
+    const part = view.parts.get(p + it.id); if (!part) continue; if (!first.has(part)) first.set(part, { col: part.col, lc: part.lc });
+    const was = first.get(part), dye = chosen.dyes.get(it.id), hair = p === 'hair' ? chosen.hair[0] : null, c = dye ?? hair;
+    part.col = c ? toLinear(c) : was.col;
+    if (was.lc) { part.lc = dye ? Float32Array.from(was.lc, (x, i) => i % 4 < 3 && was.lc[i - i % 4 + 3] > 0 ? toLinear(dye)[i % 4] : x) : was.lc; }
+  }
+  const eyes = view.parts.get('eyes'); if (eyes) { eyes.iris = chosen.eye ? [...chosen.eye.map(x => x / 255), 1] : [0, 0, 0, 0]; eyes.irisY = looks.iris?.[looks.skin[BODY[who].eyes][0]] ?? 1; }
+  view.draw();
+}
+/** What each of these worn pieces is before any dye, as [item number, 0xRRGGBB]: the garment dye panel shows it. */
+export function stockOf(ids) {
+  const sRGB = c => Math.round(255 * c ** (1 / 2.2));
+  return ids.map(id => data.byId.get(id)).filter(Boolean).map(it => { const l = looks.looks[it.id], c = l ? linear(l[0], 3) : colour(it, it.gr.place), n = c.map(sRGB); return [parseInt(it.id, 16), n[0] << 16 | n[1] << 8 | n[2]]; });
+}
 /** The head as the last dress drew it, so a slider can sculpt it again without dressing everything again. */
 let head = null;
 /** The Face tab moved a slider: the head again, from the sliders given to `setFace`. */
@@ -81,5 +100,6 @@ export async function dress(view, name, ids) {
   view.clear(); bodies.forEach(([m, look], i) => view.set('skin' + i, i ? m : shaped(m), b.skin, { look, gloss: .05, back: i ? BACK.skin : 0 }));
   const [l, h] = eyes.box; view.set('eyes', eyes, [.8, .8, .8], { look: eyeLook, gloss: .5, ball: eyeLook.print ? [0, 0, 0, 0] : [h[0] - (h[2] - l[2]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2, 1] });
   for (const [p, it, m, look] of clothes) view.set(p + it.id, m, tint(it, p), { look, back: BACK[p.replace('plain', '')] ?? 0, gloss: /leather|latex|glasses|shades/i.test(it.name + it.variant + it.model) ? .35 : .04 });
+  recolour(view);
   return missing;
 }

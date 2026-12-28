@@ -5,7 +5,8 @@ const WHOLE = [-1.12, .78], HEAD = [.36, .82], UPPER = [-.12, .78], NEAR = [WHOL
 const place = () => { const [x, y, w, h] = menu.centre(); const m = $('missing').style; m.left = x + 'px'; m.width = w + 'px'; m.top = y + h - 30 + 'px'; for (const e of [$('view').style, $('start').style]) { e.left = x + 'px'; e.top = y + 'px'; e.width = w + 'px'; e.height = h + 'px'; } };
 async function show() { try { const missing = await figure.dress(view, ...now); if (missing) $('missing').textContent = missing.length ? `${missing.length} worn ${missing.length > 1 ? 'pieces are' : 'piece is'} not shown on the figure.` : ''; } catch (e) { $('missing').textContent = 'Your game files could not be read: ' + e.message; } }
 const on = { // what the menu tells the page
-  worn(who, ids) { now = [who, ids]; showWho(who); if (view) show(); },
+  worn(who, ids) { now = [who, ids]; showWho(who); menu.stock(figure.stockOf(ids)); if (view) show(); },
+  colours(c) { figure.setColours(c); if (view && figure.ready()) figure.recolour(view); },
   tab(i) { view?.frame(...(NEAR[i] ?? WHOLE)); },
   face(text) { setFaceNow(text); },
   file(name, text) { download(name, faceNow || looked ? put(text, faceObj(faceNow), looked?.eye, true) : text); },
