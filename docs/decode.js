@@ -60,25 +60,33 @@ function normals(pos, idx) {
 
 // Hair is strands: every guide is drawn as a small bundle of thin ribbons that lie on the head.
 const f16 = h => { const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, m = h & 1023; return e ? s * 2 ** (e - 15) * (1 + m / 1024) : s * m * 2 ** -24; };
-export async function loadHair(src, pieces) {
+/** The curl the game names in a hair model (`..._wavy_...`, `..._curly_...`): [amplitude m, wavelength m, helix]. The strand file holds only the guides' own shape;
+ *  how the game curls its child strands is not readable, so these sizes are estimates, not the game's. */
+const CURL = { wavy: [.009, .09, false], curly: [.012, .045, true] };
+export async function loadHair(src, pieces, model = '') {
   const guides = [];
   for (const [ns, np, d, ps] of await Promise.all(pieces.map(async ([o, c, n, ns, np, ps]) => [ns, np, new DataView((await inflate(await src.read(o, c), n)).buffer), ps]))) {
     need(u16(d, 0x58) === ns && u32(d, 0x5c) === np && u32(d, 0x44) === ps && ps + 8 * ns * np <= d.byteLength, 'hair not known');
     const step = np > 16 ? 2 : 1;
     for (let s = 0; s < ns; s++) { const g = []; for (let k = 0; k < np; k += k + step >= np && k < np - 1 ? np - 1 - k : step) { const o = ps + 8 * (s * np + k); g.push([f16(u16(d, o)), f16(u16(d, o + 2)), f16(u16(d, o + 4))]); } if (g.length > 1) guides.push(g); }
   }
-  const kids = Math.max(5, Math.min(16, Math.round(9000 / guides.length))), rows = guides.reduce((a, g) => a + g.length, 0) * kids, pos = new Float32Array(rows * 6), nrm = new Float32Array(rows * 6), idx = new Uint32Array((rows - guides.length * kids) * 6); let v = 0, t = 0, seed = 7;
+  const curl = CURL[(model.match(/_(wavy|curly)_/) ?? [])[1]], kids = Math.max(5, Math.min(16, Math.round(9000 / guides.length))), rows = guides.reduce((a, g) => a + g.length, 0) * kids, pos = new Float32Array(rows * 6), nrm = new Float32Array(rows * 6), uv = new Float32Array(rows * 4), idx = new Uint32Array((rows - guides.length * kids) * 6); let v = 0, t = 0, seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - .5, mid = [0, 0, 0]; for (const g of guides) for (let a = 0; a < 3; a++) mid[a] += g[0][a] / guides.length; mid[2] -= .03;
   const unit = x => { const l = Math.hypot(...x) || 1; return x.map(y => y / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  for (const g of guides) for (let c = 0; c < kids; c++) {
-    const off = [rnd(), rnd(), rnd()].map(x => x * .013), tone = [rnd(), rnd(), rnd()].map(x => x * .5);
-    g.forEach((p, i) => {
+  for (const g of guides) {
+    const arc = [0]; for (let i = 1; i < g.length; i++) arc.push(arc[i - 1] + Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1], g[i][2] - g[i - 1][2])); const clump = (rnd() + .5) * 6.28;
+    for (let c = 0; c < kids; c++) {
+    const off = [rnd(), rnd(), rnd()].map(x => x * .013), tone = [rnd(), rnd(), rnd()].map(x => x * .5), phase = clump + rnd() * .45, vary = rnd() + .5;
+    g.forEach((p0, i) => {
+      let p = p0;
       const a = i / (g.length - 1), dir = unit(g[Math.min(i + 1, g.length - 1)].map((x, k) => x - g[Math.max(i - 1, 0)][k])), out = unit([p[0] - mid[0], p[1] - mid[1], (p[2] - mid[2]) * (p[2] > mid[2] ? 1 : .15)]), side = unit(cross(dir, out)), w = .0011 * (1.15 - a), spread = .55 + .45 * a;
+      if (curl) { const k = Math.min(1, arc[i] / .04) * curl[0], w = 6.28 * arc[i] / curl[1] + phase, sw = Math.sin(w) * k, ow = curl[2] ? (Math.cos(w) - 1) * k : 0; p = p0.map((x, j) => x + side[j] * sw + out[j] * ow); }
       const n = unit(out.map((x, k) => x + tone[k] - dir[k] * .3));
-      for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) { pos[v * 3 + k] = p[k] + off[k] * spread + out[k] * .0015 + side[k] * w * s; nrm[v * 3 + k] = n[k]; } v++; }
+      for (const s of [-1, 1]) { uv[v * 2] = a; uv[v * 2 + 1] = vary; for (let k = 0; k < 3; k++) { pos[v * 3 + k] = p[k] + off[k] * spread + out[k] * .0015 + side[k] * w * s; nrm[v * 3 + k] = n[k]; } v++; }
       if (i) { idx.set([v - 4, v - 3, v - 2, v - 3, v - 1, v - 2], t); t += 6; }
     });
+    }
   }
   const box = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]]; for (let i = 0; i < pos.length; i++) { const a = i % 3; if (pos[i] < box[0][a]) box[0][a] = pos[i]; if (pos[i] > box[1][a]) box[1][a] = pos[i]; }
-  return { pos, nrm, idx, box };
+  return { pos, nrm, uv, idx, box };
 }

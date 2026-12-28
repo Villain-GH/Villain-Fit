@@ -19,7 +19,7 @@ function prepare(d) {
   return { ...d, groups: [...groups.values()], byId, items1, at: new Map(d.models.map((m, i) => [m[0], i])) };
 }
 function mesh(i) { // (a model is kept while the page is open; the oldest go)
-  let p = cache.get(i); if (p) cache.delete(i); else { const h = data.hair[data.models[i][0]]; p = h ? loadHair(src, h) : loadModel(src, data.models[i]); p.catch(() => cache.delete(i)); } cache.set(i, p); if (cache.size > 160) cache.delete(cache.keys().next().value); return p;
+  let p = cache.get(i); if (p) cache.delete(i); else { const h = data.hair[data.models[i][0]]; p = h ? loadHair(src, h, data.models[i][0]) : loadModel(src, data.models[i]); p.catch(() => cache.delete(i)); } cache.set(i, p); if (cache.size > 160) cache.delete(cache.keys().next().value); return p;
 }
 // How a piece looks: its colours, and what the player's own files hold of its patterns, print and relief. Without them it has one colour.
 const pictures = new Map(), linear = (h, n) => Array.from({ length: n }, (_, i) => i === 3 ? parseInt(h.slice(6, 8), 16) / 255 : (parseInt(h.slice(i * 2, i * 2 + 2), 16) / 255) ** 2.2);
@@ -99,7 +99,7 @@ export async function dress(view, name, ids) {
   head = { m: bodies[0][0], look: bodies[0][1], skin: b.skin };
   view.clear(); bodies.forEach(([m, look], i) => view.set('skin' + i, i ? m : shaped(m), b.skin, { look, gloss: .05, back: i ? BACK.skin : 0 }));
   const [l, h] = eyes.box; view.set('eyes', eyes, [.8, .8, .8], { look: eyeLook, gloss: .5, ball: eyeLook.print ? [0, 0, 0, 0] : [h[0] - (h[2] - l[2]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2, 1] });
-  for (const [p, it, m, look] of clothes) view.set(p + it.id, m, tint(it, p), { look, back: BACK[p.replace('plain', '')] ?? 0, gloss: /leather|latex|glasses|shades/i.test(it.name + it.variant + it.model) ? .35 : .04 });
+  for (const [p, it, m, look] of clothes) view.set(p + it.id, m, tint(it, p), { look, back: BACK[p.replace('plain', '')] ?? 0, gloss: /leather|latex|glasses|shades/i.test(it.name + it.variant + it.model) ? .35 : .04, strand: p === 'hair' ? [1, .3, .15, .3] : undefined });
   recolour(view);
   return missing;
 }
