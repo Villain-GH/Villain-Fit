@@ -167,7 +167,9 @@ function eyed(m, v) {
 let eyesNow = null;
 // A picture of the head alone, front on, for the sliders in `text`: the page looks at it the way it looks at a photo (fit.js). Its own canvas and view, so the
 // figure on the page does not move. `run`: Menu.deform.
-let shot = null;
+let shot = null, shotMesh = null;
+/** The render view as the last `headShot` left it, with the head it drew: for finding which vertex lies under a pixel of that picture. */
+export const shotHead = () => shotMesh && shot && head ? { view: shot, pos: shotMesh.pos, idx: shotMesh.idx, own: head.m.pos } : null;
 /** Makes the render view now. It has to exist before the landmark finder starts: a view made after it renders nothing the finder can see. */
 export async function prepareShot() { if (!shot) { const { View } = await import('./view.js'), c = document.createElement('canvas'); c.width = 480; c.height = 600; shot = new View(c); } }
 export async function headShot(text, run, yaw = 0, pitch = .02) {
@@ -175,7 +177,7 @@ export async function headShot(text, run, yaw = 0, pitch = .02) {
   await prepareShot();
   const old = sculpt, note = faceNote; sculpt = text ? { text, run } : null;
   try {
-    const m = shaped(head.m), [lo, hi] = [head.m.box[0][2], head.m.box[1][2]];
+    const m = shotMesh = shaped(head.m), [lo, hi] = [head.m.box[0][2], head.m.box[1][2]];
     shot.set('skin0', m, head.skin, { look: head.look, gloss: .05, back: 0 });
     if (eyesNow) shot.set('eyes', eyed(eyesNow.m, faceVals()), [.8, .8, .8], eyesNow.opts);
     shot.head = headXf(head.m); shot.yaw = yaw; shot.pitch = pitch; shot.frame(lo + .01, hi + .02); shot.now();   // now(), not draw(): draw() waits for the next frame

@@ -36,7 +36,9 @@ let lastFit = null;
 const matchSay = f => { const off = f.rows.filter(r => Math.abs(r.after - r.photo) > .02); return `${f.rows.length - off.length} of ${f.rows.length} proportions match the photo to within 2% of the face's width` + (off.length ? `; not reached: ${off.map(r => `${r.name} (photo ${r.photo}, head ${r.after})`).join(', ')}.` : '.'); };
 const strengthened = () => { const k = $('dstr').value / 100; return lastFit.fitted ? lastFit.scale(lastFit.fitted, k) : Object.fromEntries(Object.entries(lastFit.rough).map(([n, v]) => [n, +(v * k).toFixed(5)])); };
 $('dstr').oninput = () => { $('dstrv').textContent = $('dstr').value + '%'; };
-$('dstr').onchange = () => { if (lastFit) setFaceNow(menu.faceLoad(lines(strengthened(), null).join('\n'))); };
+// The sliders and the warp handles at the chosen strength, as the face text the menu takes.
+const faceTextAt = () => { const k = $('dstr').value / 100, w = lastFit.warp ? new Map([...lastFit.warp].map(([v, d]) => [v, d.map(x => x * k)])) : new Map(); return lines(strengthened(), null).join('\n') + '\n' + reshape.lines(w); };
+$('dstr').onchange = () => { if (lastFit) setFaceNow(menu.faceLoad(faceTextAt())); };
 async function readPhoto(f) {
   dsay('Reading the face...'); faceSay('Reading the face...'); $('dres').hidden = true; $('duse').hidden = true;
   try {
@@ -44,7 +46,10 @@ async function readPhoto(f) {
     // With the game folder open the sliders are fitted to the photo by comparing landmarks on the photo and on the render; without it, a rougher guess from the proportions.
     let fitted = null; if (figure.ready() && r.pts) { dsay('Fitting the face...'); try { fitted = await (await import('./fit.js')).fit(r, (b, t) => menu.deform(b, t), dsay); } catch (e) { fitted = null; } }
     lastFit = { fitted, rough: r.all, scale: scaledFit }; const sliders = strengthened(), n = Object.keys(sliders).length;
-    looked = r; setFaceNow(menu.faceLoad(lines(sliders, null).join('\n'))); menu.eyeSet(r.eye);
+    // then the free-form part: handles for what the sliders cannot reach (outline, lips, brows), fitted on the head those sliders make
+    let warped = null; if (fitted && figure.ready() && r.pts && $('dwarp').checked) { dsay('Reshaping the face...'); try { warped = await (await import('./fit.js')).warpFit(r, (b, t) => menu.deform(b, t), lines(sliders, null).join('\n'), dsay); } catch (e) { warped = null; } }
+    lastFit.warp = warped?.warp ?? null;
+    looked = r; setFaceNow(menu.faceLoad(faceTextAt())); menu.eyeSet(r.eye);
     // The skin tone and the hair colour follow the photo too, unless that is switched off (lighting can fool them).
     const css = c => `rgb(${c.join()})`, hexOf = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); let skinSay = '', hairSay = '';
     if ($('dmatch').checked && r.skin) { const k = figure.matchSkin(r.skin, who()); menu.skinSet(k.tone, k.warmth, k.head, k.upper, k.lower); skinSay = `Skin tone ${k.tone}, warmth ${k.warmth}`; $('dskin').style.background = css(r.skin); }
@@ -52,7 +57,7 @@ async function readPhoto(f) {
     $('dskinp').hidden = !skinSay; $('dskint').textContent = skinSay; $('dhairp').hidden = !hairSay; $('dhairt').textContent = hairSay; $('skinf').hidden = !skinSay;
     const seen = figure.ready(); if (seen) { await show(); view.yaw = 0; view.pitch = .02; view.frame(...HEAD); }
     $('dface').getContext('2d').drawImage(r.preview, 0, 0, 120, 150);
-    $('dsum').textContent = `${n} face slider${n === 1 ? '' : 's'} set for ${name}.` + (fitted ? ` ${fitted.depth ? `Used the front and ${fitted.frames - 1} turned picture${fitted.frames > 2 ? 's' : ''}, so the nose and chin projection are matched too. ` : ''}${matchSay(fitted)}` : ' A rough guess from the proportions: choose your game folder for a fit.');
+    $('dsum').textContent = `${n} face slider${n === 1 ? '' : 's'} set for ${name}.` + (fitted ? `${warped ? ` Reshaped with ${warped.n} handles (experimental): the jaw, nose, lips and chin points of the head were ${warped.before}% of the face width from the photo's, now ${warped.after}%.` : ''} ${fitted.depth ? `Used the front and ${fitted.frames - 1} turned picture${fitted.frames > 2 ? 's' : ''}, so the nose and chin projection are matched too. ` : ''}${matchSay(fitted)}` : ' A rough guess from the proportions: choose your game folder for a fit.');
     $('deye').hidden = $('deyet').hidden = !r.eye; if (r.eye) { $('deye').style.background = '#' + r.eye; $('deyet').textContent = 'Eye colour'; }
     $('dres').hidden = false; $('duse').hidden = false; $('pick').textContent = 'Choose another photo'; $('cam').hidden = true; $('drop').hidden = false; $('duse').scrollIntoView({ block: 'nearest' });
     const gameOnly = Object.keys(sliders).filter(k => ['iris_s', 'pupil_s', 'teeth_s'].includes(k)); dsay((seen ? (figure.faceNote || (gameOnly.length ? `The head on the page shows every slider except ${gameOnly.join(', ')}, which ${gameOnly.length === 1 ? 'shows' : 'show'} in the game only.` : 'The head on the page shows every slider.')) : 'Choose your game folder to see the head.') + ' Adjust them in the Face and Eyes tabs, then save.');

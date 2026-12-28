@@ -3,7 +3,8 @@
 // wrong gets wrong on both and cancels. The sliders are then moved until each ratio on the head equals the one on the photo. A ratio is a few landmarks averaged, so it is far
 // less noisy than comparing all 468 points, and each slider has a ratio it is for. Depth cannot be seen from the front and is left alone.
 import { landmarksOf, pose } from './face.js';
-import { headShot } from './figure.js';
+import { headShot, shotHead } from './figure.js';
+import * as reshape from './reshape.js';
 
 /** Landmarks as [x, y] in units of the face's width, from the left cheek to the right, over the first 468 points (the 10 after them are the irises: where the person looks). */
 export function shape(pts, w, h) {
@@ -103,4 +104,56 @@ export async function fit(photo, run, say = () => {}) {
   best = { x: best.x, m: after ?? depthM, e: errAll(after ?? depthM) };
   const rows = names.map((name, i) => ({ name, photo: +want[i].toFixed(3), before: +first[i].toFixed(3), after: +best.m[i].toFixed(3) }));
   return { x: best.x, ks, values: valuesOf(ks, best.x), text: textOf(ks, best.x), before: +(100 * errAll(first)).toFixed(2), after: +(100 * best.e).toFixed(2), rows, frames: 1 + turned.length, depth: turned.length > 0 };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+// The free-form warp. The sliders can only make the proportions right; what is left (the curve of the jaw, the set of the brows, the shape of the lips) is moved by handles
+// on the head. Only the lower face gets handles (jaw, nose below the bridge, lips, chin): the lids sit on eyeballs that do not move with the head's surface, and handles near
+// the eyes made them droop. A render of the fitted head is read by the landmark finder once: each landmark's pixel names a vertex of the head (the camera's ray through it), and the
+// difference to the same landmark on the photo, in pixels, is a move of that vertex across the picture (the camera turns pixels into metres). The moves are smoothed over
+// neighbouring landmarks and become handles. The finder is not asked again: on a render it answers only part of a change in the geometry, so a second reading would ask for
+// the same move twice. Instead the head is rendered with the handles and the vertices are measured where they now are, and what is still missing is added, three times.
+// Seen from the front, so depth is left to the sliders.
+const WARP_LM = [132, 58, 172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361,   // the jaw outline from the cheek down
+  2, 98, 327, 129, 358, 48, 278, 64, 294,                                                                  // the nose below the bridge (the bridge sits between the eyes)
+  61, 291, 0, 17, 37, 267, 39, 269, 84, 314, 91, 321, 13, 14, 78, 308,                                     // the lips
+  205, 425, 18, 200, 199, 175];                                                                            // the cheeks' lower part and the chin
+export const warpTrace = [];
+export const warpTune = { reach: .014, spread: .02, merge: .005, rounds: 0, gain: .5 };   // one handle moves at most 14 mm; landmarks within about 2.5 cm share their move; vertices within 5 mm are one handle
+const within = (d, m) => { const n = Math.hypot(...d); return n > m ? d.map(x => x * m / n) : d; };
+/** Handles that bring the head (the sliders in `text`) closer to the photo's landmarks. Resolves { warp: Map(vertex -> [dx, dy, dz] metres), before, after, n } (the two
+ *  errors: the mean distance of the head's landmark points from the photo's, in percent of the face width), or null when the head cannot be seen. */
+export async function warpFit(photo, run, text, say = () => {}) {
+  const fr = photo.frames ?? [], f0 = fr[0], want = f0?.group?.length > 1 ? meanShape(f0.group) : level(shape(photo.pts, ...photo.size)), W = 480, H = 600; warpTrace.length = 0;
+  say('Reshaping the face... reading the head');
+  const L = await landmarksOf(await headShot(text, run)), sh = shotHead(); if (!L || !sh) return null;
+  const rest = Float32Array.from(sh.pos), at = (p, v) => [p[3 * v], p[3 * v + 1], p[3 * v + 2]], view = sh.view, { r, u } = view.basis();
+  const S = shape(L, W, H), R = level(S), fw = Math.hypot((L[234].x - L[454].x) * W, (L[234].y - L[454].y) * H), roll = Math.atan2(S[263][1] - S[33][1], S[263][0] - S[33][0]), c = Math.cos(roll), s = Math.sin(roll);
+  const pts = [];
+  for (const i of WARP_LM) {
+    const ray = view.ray(L[i].x * W, L[i].y * H), h = reshape.hit(rest, sh.idx, ray.o, ray.d); if (!h) continue;
+    const dl = [want[i][0] - R[i][0], want[i][1] - R[i][1]], px = (c * dl[0] - s * dl[1]) * fw, py = (s * dl[0] + c * dl[1]) * fw, m = view.mpp(h.t);
+    pts.push({ v: h.v, p: at(rest, h.v), px, py, d: [0, 1, 2].map(k => (r[k] * px - u[k] * py) * m) });
+  }
+  if (!pts.length) return null;
+  // each vertex's move is the Gaussian-weighted mean of the landmark moves around it; vertices within 5 mm of one already taken share a handle
+  const g = (a, b) => Math.exp(-((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) / (2 * warpTune.spread * warpTune.spread)), goal = new Map(), seen = [];
+  for (const a of pts) {
+    let w = 0; const d = [0, 0, 0]; for (const b of pts) { const k = g(a.p, b.p); w += k; for (let q = 0; q < 3; q++) d[q] += k * b.d[q]; }
+    const v = seen.find(o => Math.hypot(...at(rest, o).map((x, q) => x - a.p[q])) < warpTune.merge) ?? (seen.push(a.v), a.v), e = goal.get(v) ?? { sum: [0, 0, 0], n: 0 };
+    for (let q = 0; q < 3; q++) e.sum[q] += d[q] / w; e.n++; goal.set(v, e);
+  }
+  const target = new Map([...goal].map(([v, e]) => [v, within(e.sum.map(x => x / e.n), warpTune.reach)])), warp = new Map(target);
+  // render with the handles, see where each handle's vertex really is, add what is missing
+  for (let round = 0; round < warpTune.rounds; round++) {
+    say(`Reshaping the face... ${round + 1} of ${warpTune.rounds}`);
+    await headShot(text + '\n' + reshape.lines(warp), run); const now = shotHead(); if (!now) return null;
+    let worst = 0; for (const [v, want3] of target) { const cur = at(now.pos, v), home = at(rest, v), miss = want3.map((x, q) => home[q] + x - cur[q]); worst = Math.max(worst, Math.hypot(...miss)); warp.set(v, within(warp.get(v).map((x, q) => x + warpTune.gain * miss[q]), warpTune.reach)); }
+    warpTrace.push({ round, worstMm: +(1000 * worst).toFixed(2) });
+  }
+  // the landmark points of the head that way, against the photo's: the picture distance of each from where the photo has it
+  await headShot(text + '\n' + reshape.lines(warp), run); const done = shotHead(); if (!done) return null;
+  const px = p => { const q = view.project(p); return [q[0], q[1]]; }, miss = P => pts.reduce((t, a) => { const home = px(a.p), tgt = [home[0] + a.px, home[1] + a.py], cur = px(at(P, a.v)); return t + Math.hypot(tgt[0] - cur[0], tgt[1] - cur[1]); }, 0) / pts.length / fw;
+  const before = miss(rest), after = miss(done.pos); warpTrace.push({ before: +(100 * before).toFixed(2), after: +(100 * after).toFixed(2), handles: warp.size });
+  return { warp, before: +(100 * before).toFixed(2), after: +(100 * after).toFixed(2), n: warp.size };
 }
