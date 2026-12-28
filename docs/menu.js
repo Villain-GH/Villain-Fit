@@ -17,11 +17,12 @@ export class Menu {
     const k = this.x.face_deform(); return k ? new Float32Array(this.took(k).buffer) : null;
   }
   took(n) { return new Uint8Array(this.x.memory.buffer, this.x.out_ptr(), n).slice(); }
-  /** The colours the player chose: {eye: [r,g,b] | null, hair: [[r,g,b] | null, [r,g,b] | null], dyes: Map(item hex -> [r,g,b])}. */
+  /** The colours the player chose: {eye: [r,g,b] | null, hair: [[r,g,b] | null, [r,g,b] | null] (null: the game's own), ramps: per hair target the game's 4 strand kinds x 16 root-to-tip colours x RGB, dyes: Map(item hex -> [r,g,b])}. */
   colours() {
     if (!this.x.colours) return null; const b = this.took(this.x.colours()), d = new DataView(b.buffer), rgb = i => b[i] ? [b[i + 1], b[i + 2], b[i + 3]] : null, n = d.getUint32(12, true), dyes = new Map();
     for (let i = 0; i < n; i++) { const o = 16 + 8 * i; dyes.set(d.getUint32(o, true).toString(16).padStart(8, '0'), [b[o + 4], b[o + 5], b[o + 6]]); }
-    return { key: b.join(), eye: rgb(0), hair: [rgb(4), rgb(8)], dyes };
+    const at = 16 + 8 * n, ramps = [0, 1].map(t => b.slice(at + 192 * t, at + 192 * (t + 1)));
+    return { key: b.join(), eye: rgb(0), hair: [rgb(4), rgb(8)], ramps, dyes };
   }
   /** The photo's eye colour (hex rrggbb) into the Eyes tab; null puts back the character's own. */
   eyeSet(hex) { this.x.eye_set?.(hex ? parseInt(hex, 16) : 0x1000000); }

@@ -69,13 +69,14 @@ function shaped(m) {
 }
 // What the player chose in the menu's colour panels, on the parts: hair colour, garment dye, eye colour. The menu's wasm holds the choices
 // (`colours`); this only paints them. A dye sets the piece's base colour and its pattern layers' colours, so prints keep their own.
-let chosen = { eye: null, hair: [null, null], dyes: new Map() }; const first = new WeakMap(), toLinear = c => c.map(x => (x / 255) ** 2.2);
+let chosen = { eye: null, hair: [null, null], ramps: [null, null], dyes: new Map() }; const first = new WeakMap(), toLinear = c => c.map(x => (x / 255) ** 2.2);
 export function setColours(c) { chosen = c; }
 export function recolour(view) {
   for (const [p, it] of worn) {
     const part = view.parts.get(p + it.id); if (!part) continue; if (!first.has(part)) first.set(part, { col: part.col, lc: part.lc });
     const was = first.get(part), dye = chosen.dyes.get(it.id), hair = p === 'hair' ? chosen.hair[0] : null, c = dye ?? hair;
     part.col = c ? toLinear(c) : was.col;
+    if (p === 'hair') part.ramp = chosen.hair[0] && chosen.ramps?.[0] ? view.ramp(chosen.ramps[0]) : null;
     if (was.lc) { part.lc = dye ? Float32Array.from(was.lc, (x, i) => i % 4 < 3 && was.lc[i - i % 4 + 3] > 0 ? toLinear(dye)[i % 4] : x) : was.lc; }
   }
   const eyes = view.parts.get('eyes'); if (eyes) { eyes.iris = chosen.eye ? [...chosen.eye.map(x => x / 255), 1] : [0, 0, 0, 0]; eyes.irisY = looks.iris?.[looks.skin[BODY[who].eyes][0]] ?? 1; }
