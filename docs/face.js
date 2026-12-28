@@ -1,5 +1,5 @@
 // Reads one face out of a picture, on this PC (MediaPipe Face Landmarker from face/, nothing is sent anywhere), and turns it into sliders.
-import { measure, sliders, irisColour } from './likeness.js';
+import { measure, sliders, irisColour, SHOWN } from './likeness.js';
 
 const BIGGEST = 1280;   // the picture is shrunk to this many pixels on its long side before it is read
 let landmarker;
@@ -30,5 +30,6 @@ export async function read(file) {
   const rgba = g.getImageData(0, 0, w, h).data, ring = (c, i, j) => Math.hypot((pts[i].x - pts[j].x) * w, (pts[i].y - pts[j].y) * h) / 2;
   const eyes = [[468, 469, 471], [473, 474, 476]].map(([c, a, b]) => irisColour(rgba, w, h, pts[c].x * w, pts[c].y * h, ring(c, a, b))).filter(Boolean);
   const eye = eyes.length === 2 ? [0, 1, 2].map(i => Math.round((parseInt(eyes[0].slice(i * 2, i * 2 + 2), 16) + parseInt(eyes[1].slice(i * 2, i * 2 + 2), 16)) / 2).toString(16).padStart(2, '0')).join('') : eyes[0] ?? null;
-  return { face: sliders(m), eye, measures: m };
+  const all = sliders(m), face = Object.fromEntries(Object.entries(all).filter(([k]) => SHOWN.has(k)));
+  return { face, held: Object.keys(all).filter(k => !SHOWN.has(k)), eye, measures: m };
 }

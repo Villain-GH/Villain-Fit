@@ -48,13 +48,32 @@ export async function files(source, near) {
   try { await mesh(data.at.get(BODY.lucia.parts[0])); return null; } catch (e) { src = null; return 'That did not work: ' + e.message; }
 }
 export const ready = () => !!src;
+
+// The face sliders on the head. The sculpt is the mod's own code (menu.wasm, `face_deform`) run on the game's own head
+// vertices, so the head is the one the game makes. Positions only: the game leaves the head's normals as they are, so do we.
+let sculpt = null; const sculpted = new WeakMap();
+/** `text`: `face key value` lines (none = no face); `run(blob, text)`: Menu.deform. */
+export function setFace(text, run) { sculpt = text ? { text, run } : null; }
+/** Whether the last head came out of the game's sculpt: true, or false with the reason. */
+export let faceNote = '';
+function shaped(m) {
+  faceNote = ''; if (!sculpt) return m; if (!m.blob) { faceNote = 'This head is not one the sculpt knows.'; return m; }
+  const c = sculpted.get(m); if (c?.text === sculpt.text) return c.mesh;
+  const r = sculpt.run(m.blob, sculpt.text), n = m.pos.length / 3;
+  if (!r || r.length !== 6 * n) { faceNote = 'The head could not be sculpted here.'; return m; }
+  let worst = 0; for (let i = 0; i < n; i++) worst = Math.max(worst, Math.abs(m.pos[3 * i] + r[6 * i]), Math.abs(m.pos[3 * i + 1] - r[6 * i + 1]), Math.abs(m.pos[3 * i + 2] - r[6 * i + 2]));
+  if (worst > 1e-3) { faceNote = `The page's head and the game's differ by ${worst.toFixed(4)}, so the preview is off.`; return m; }
+  const pos = new Float32Array(m.pos); for (let i = 0; i < n; i++) { pos[3 * i] -= r[6 * i + 3]; pos[3 * i + 1] += r[6 * i + 4]; pos[3 * i + 2] += r[6 * i + 5]; }
+  const box = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]]; for (const k of m.idx) for (let a = 0; a < 3; a++) { const p = pos[k * 3 + a]; if (p < box[0][a]) box[0][a] = p; if (p > box[1][a]) box[1][a] = p; }
+  const mesh = { ...m, pos, box, blob: m.blob }; sculpted.set(m, { text: sculpt.text, mesh }); return mesh;
+}
 /** Draws `name` in the pieces `ids`. Returns the ids it has no model for, or undefined when a newer call took over. */
 export async function dress(view, name, ids) {
   if (!src) return; who = name; const mine = ++turn, b = BODY[who], get = n => mesh(data.at.get(n)), skinOf = n => painted(...looks.skin[n]), all = ids.map(i => data.byId.get(i)), other = who === 'jason' ? /_fr\d_/ : /_mr\d_/, fits = it => it && !other.test(it.model), missing = ids.filter((_, i) => !fits(all[i])); worn = all.filter(fits).map(it => [it.gr.place, it]); const has = p => worn.some(w => w[0] === p);
   const parts = [...b.parts, has('shoes') ? b.legs : b.bare], got = await Promise.all([Promise.all(parts.map(async n => [await get(n), await skinOf(n)])), Promise.all([get(b.eyes), skinOf(b.eyes)]), Promise.all(worn.map(async ([p, it]) => [p, it, ...await Promise.all([mesh(it.m).catch(() => null), lookOf(it)])]))]); if (mine !== turn) return;
   const [bodies, [eyes, eyeLook], some] = got, clothes = some.filter(c => c[2]); for (const c of some) if (!c[2]) missing.push(c[1].id);
   for (const [p, k] of who === 'lucia' ? [['bra', 'chest'], ['briefs', 'hips']] : [['briefs', 'hips']]) if (!clothes.some(c => covers(c[2])[k]) || (k === 'hips' && !has('briefs') && clothes.some(c => c[0] === 'dress' || /skirt/.test(c[1].model)))) { const it = plain(p), [m, look] = await Promise.all([mesh(it.m), lookOf(it)]); if (mine !== turn) return; clothes.push(['plain' + p, it, m, look]); }
-  view.clear(); bodies.forEach(([m, look], i) => view.set('skin' + i, m, b.skin, { look, gloss: .05, back: i ? BACK.skin : 0 }));
+  view.clear(); bodies.forEach(([m, look], i) => view.set('skin' + i, i ? m : shaped(m), b.skin, { look, gloss: .05, back: i ? BACK.skin : 0 }));
   const [l, h] = eyes.box; view.set('eyes', eyes, [.8, .8, .8], { look: eyeLook, gloss: .5, ball: eyeLook.print ? [0, 0, 0, 0] : [h[0] - (h[2] - l[2]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2, 1] });
   for (const [p, it, m, look] of clothes) view.set(p + it.id, m, tint(it, p), { look, back: BACK[p.replace('plain', '')] ?? 0, gloss: /leather|latex|glasses|shades/i.test(it.name + it.variant + it.model) ? .35 : .04 });
   return missing;

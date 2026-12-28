@@ -25,7 +25,7 @@ export async function loadModel(src, [, parts, geos]) {
   for (const x of g) { pos.set(x.pos, v * 3); uv.set(x.uv, v * 2); for (const k of x.idx) idx[i++] = k + v; v += x.n; }
   const box = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]];
   for (const k of idx) for (let a = 0; a < 3; a++) { const p = pos[k * 3 + a]; if (p < box[0][a]) box[0][a] = p; if (p > box[1][a]) box[1][a] = p; }
-  return { pos, uv, idx, nrm: normals(pos, idx), box };
+  return { pos, uv, idx, nrm: normals(pos, idx), box, blob: g.length === 1 && g[0].rot === 0 ? g[0].blob : null };
 }
 function geometry(b, vb, vs, ib, is) {
   need(vb + vs <= b.length && ib + is <= b.length, 'model data out of bounds');
@@ -43,7 +43,7 @@ function geometry(b, vb, vs, ib, is) {
   const e = new DataView(b.buffer, ib, is), nm = u32(e, 0) & 0xffff, nt = u32(e, 4), nl = u32(e, 8), T = 12 + 16 * nm, L = T + 4 * nt; need(nm && nt && L + 2 * nl <= is, 'index block not known');
   const idx = new Uint32Array(nt * 3);
   for (let i = 0; i < nt; i++) { const w = u32(e, T + 4 * i), m = w >>> 21; need(m < nm, 'triangle out of range'); const vo = u32(e, 12 + 16 * m + 4) & 0xffff; for (let k = 0; k < 3; k++) { const v = u16(e, L + 2 * (vo + ((w >>> (7 * k)) & 127))); need(v < n, 'vertex out of range'); idx[3 * i + k] = v; } }
-  return { n, pos, uv, idx };
+  return { n, pos, uv, idx, rot, blob: b.slice(vb, vb + 0x80 + 8 * n) };
 }
 // Smooth over seams: vertices at the same place share a normal.
 function normals(pos, idx) {

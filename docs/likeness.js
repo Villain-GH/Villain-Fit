@@ -82,6 +82,10 @@ export function irisColour(rgba, w, h, cx, cy, r) {
   return c.map(v => v.toString(16).padStart(2, '0')).join('');
 }
 
+/** The sliders the page can show on its figure: the 17 that move the head's own vertices (the mod's `MeshShape` ones).
+ *  The others turn skeleton bones; the page has no skeleton, so it neither sets nor saves them: what it saves is what it shows. */
+export const SHOWN = new Set(['jaw_s', 'jaw_wm', 'jaw_f', 'jaw_u', 'chin_s', 'chin_w', 'chin_f', 'chin_u', 'cheek_s', 'cheek_o', 'cheek_u', 'nose_w', 'nose_l', 'nose_u', 'nose_b', 'lip_f', 'mouth_w']);
+
 /** The lines of a character file that carry the face (what Villain Wear's `face` and `eye` lines read). */
 export function lines(face, eye) {
   const out = Object.entries(face).map(([k, v]) => `face ${k} ${v}`);

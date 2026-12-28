@@ -6,7 +6,7 @@ A character creator in your browser, made for [Villain Wear](https://github.com/
 2. Dress Lucia or Jason.
 3. Press **Save character**, put the file in Villain Wear's `villain-wear-characters` folder and import it in the game.
 
-**Face from a photo** (button at the bottom left of the figure): pick a straight-on portrait and the page reads the shape of the face and the eye colour, on your PC, with Google's MediaPipe Face Landmarker (Apache-2.0, `docs/face/`; its usage metrics are switched off, see `docs/face/CHANGES.txt`). The next Export carries them as face sliders and an eye colour line. It is a rough likeness: Villain Wear has 34 face sliders, this sets 12 of them, and the measures are first estimates (`docs/likeness.js`).
+**Face from a photo** (button at the bottom left of the figure): pick a straight-on portrait and the page reads the shape of the face and the eye colour, on your PC, with Google's MediaPipe Face Landmarker (Apache-2.0, `docs/face/`; its usage metrics are switched off, see `docs/face/CHANGES.txt`). It sets only the 17 face sliders that move the head's own vertices, because the page shows the head with exactly those: the sculpt is Villain Wear's own code (`face_deform` in `menu.wasm`) run on the game's own head vertices from your game folder, positions only, as the mod does. The sliders that turn skeleton bones (head size, eyes, ears, teeth, neck) are not set, since the page has no skeleton to show them. Choose a name and Lucia or Jason, then Save into the game (Chrome, Edge, Brave on https) or Download file; in the game, Saved outfits, Import. It is a rough likeness (`docs/likeness.js`).
 
 You need your own copy of the game, version 1.0.2.1. The page reads the models from it on your PC.
 

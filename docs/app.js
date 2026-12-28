@@ -1,4 +1,4 @@
-import { FileSource } from './decode.js'; import { View } from './view.js'; import { choose, dropped } from './game.js'; import { Menu } from './menu.js'; import * as figure from './figure.js'; import { put, character, fileName } from './likeness.js'; import * as saver from './save.js';
+import { FileSource } from './decode.js'; import { View } from './view.js'; import { choose, dropped } from './game.js'; import { Menu } from './menu.js'; import * as figure from './figure.js'; import { put, character, fileName, lines } from './likeness.js'; import * as saver from './save.js';
 const $ = id => document.getElementById(id), say = t => $('say').textContent = t; let menu, view, looked, now = ['lucia', []];
 // What the figure's picture shows for the menu's tabs (their order on the rail): from this height to that.
 const WHOLE = [-1.12, .78], HEAD = [.36, .82], UPPER = [-.12, .78], NEAR = [WHOLE, WHOLE, WHOLE, HEAD, HEAD, HEAD, HEAD, WHOLE, HEAD, UPPER, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE];
@@ -26,7 +26,9 @@ $('photofile').onchange = async () => {
   const f = $('photofile').files[0]; if (!f) return; faceSay('Reading the face...');
   try {
     const { read } = await import('./face.js'), r = await read(f), n = Object.keys(r.face).length;
-    looked = r; $('out').hidden = false; faceSay(`Face read: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''} set for ${who() === 'jason' ? 'Jason' : 'Lucia'}. Check the name, then save it.${saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'}`);
+    looked = r; $('out').hidden = false; figure.setFace(lines(r.face, null).join('\n'), (blob, text) => menu.deform(blob, text));
+    const seen = figure.ready(); if (seen) { await show(); view.yaw = 0; view.pitch = .02; view.frame(...HEAD); }
+    faceSay(`Face read for ${who() === 'jason' ? 'Jason' : 'Lucia'}: ${n} face slider${n === 1 ? '' : 's'}${r.eye ? ' and the eye colour' : ''}. ` + (seen ? (figure.faceNote || 'The head shows them.') : 'Choose your game folder to see the head.') + (r.held.length ? ` Not set, because the page cannot show them yet: ${r.held.join(', ')}.` : '') + ' Check the name, then save it.' + (saver.canSave() ? '' : ' This browser cannot save into a folder from a page' + (isSecureContext ? '' : ' (it needs https)') + ', so the file downloads.'));
   } catch (e) { faceSay(e.message || 'The face could not be read.'); }
 };
 // Lucia or Jason: the menu owns the choice (the file says who it is for); these buttons ask it to switch.

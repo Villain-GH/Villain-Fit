@@ -9,6 +9,13 @@ export class Menu {
     m.hear(); m.pictures(); const step = t => { m.frame(t); requestAnimationFrame(step); }; requestAnimationFrame(step); return m;
   }
   give(b) { if (typeof b === 'string') b = new TextEncoder().encode(b); const p = this.x.take_bytes(b.length); new Uint8Array(this.x.memory.buffer, p, b.length).set(b); }
+  /** The mod's own head sculpt on a head's vertex block, for these `face key value` lines: Float32 [x, y, z, dx, dy, dz] per vertex, or null. */
+  deform(blob, text) {
+    if (!this.x.face_deform) return null;
+    const t = new TextEncoder().encode(text), n = 4 + blob.length + t.length, p = this.x.take_bytes(n), m = new Uint8Array(this.x.memory.buffer, p, n);
+    new DataView(m.buffer, p, 4).setUint32(0, blob.length, true); m.set(blob, 4); m.set(t, 4 + blob.length);
+    const k = this.x.face_deform(); return k ? new Float32Array(this.took(k).buffer) : null;
+  }
   took(n) { return new Uint8Array(this.x.memory.buffer, this.x.out_ptr(), n).slice(); }
   size() { const q = devicePixelRatio || 1, w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (this.c.width === w && this.c.height === h) return false; this.c.width = w; this.c.height = h; return true; }
   async pictures() { const r = await fetch('cards/index.tsv'); if (!r.ok) return; this.give(new Uint8Array(await r.arrayBuffer())); this.x.cards(PARTS.reduce((a, p) => a + p[1], 0)); }
