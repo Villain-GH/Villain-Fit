@@ -8,8 +8,10 @@ import { headShot } from './figure.js';
 /** Slider, lowest, highest: the ranges of the Face tab. */
 const K = [['head_w', -.15, .10], ['head_h', -.15, .10], ['jaw_s', -.12, .12], ['jaw_wm', -.010, .012], ['jaw_u', -.008, .008], ['chin_s', -.30, .30], ['chin_w', -.30, .30], ['chin_u', -.008, .008],
   ['cheek_s', -.30, .30], ['cheek_o', -.008, .010], ['cheek_u', -.006, .006], ['nose_w', -.30, .30], ['nose_l', -.006, 0], ['nose_u', -.005, .005], ['lip_f', -.30, .30], ['mouth_w', -.25, .25],
-  ['eye_s', -.12, .12], ['eye_o', -.004, .004], ['eye_u', -.004, .004]];
-const SCALE = K.map(([, lo, hi]) => Math.max(Math.abs(lo), Math.abs(hi)));
+];
+const SCALE = K.map(([, lo, hi]) => .7 * Math.max(Math.abs(lo), Math.abs(hi)));   // a fit never needs the ends of a slider, and the ends look odd
+const HOLD = Object.fromEntries(K.map(([n]) => [n, /^(jaw|chin|cheek)/.test(n) ? 3 : 1]));   // jaw, chin and cheeks follow the outline, which a beard or a shadow moves: held back harder
+const JAW = new Set([172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 58, 132, 93, 234, 454, 323, 361, 288]);
 const LEFT = 234, RIGHT = 454, BROWS = [105, 66, 107, 336, 296, 334, 70, 63, 300, 293];
 const valueOf = (k, x) => Math.max(K[k][1], Math.min(K[k][2], x * SCALE[k]));
 export const textOf = x => x.map((v, k) => [K[k][0], valueOf(k, v)]).filter(([, v]) => Math.abs(v) > 1e-6).map(([n, v]) => `face ${n} ${v.toFixed(5)}`).join('\n');
@@ -22,8 +24,9 @@ export function shape(pts, w, h) {
 }
 /** The weight of each point: the forehead is guessed from the hair line, so it counts less. */
 export function weights(P) {
-  const top = Math.min(...BROWS.map(i => P[i][1])); return P.map(p => p[1] < top - .16 ? .25 : 1);
+  const top = Math.min(...BROWS.map(i => P[i][1])); return P.map((p, i) => (p[1] < top - .16 ? .25 : 1) * (JAW.has(i) ? .5 : 1));
 }
+
 /** `L` moved, turned and scaled to lie as close to `P` as it can (weighted least squares). */
 export function align(L, P, W) {
   let sw = 0, cl = [0, 0], cp = [0, 0]; L.forEach((l, i) => { sw += W[i]; cl[0] += W[i] * l[0]; cl[1] += W[i] * l[1]; cp[0] += W[i] * P[i][0]; cp[1] += W[i] * P[i][1]; });
@@ -46,13 +49,13 @@ function solve(A, b) {
 export let why = '', trace = [];
 const LAM = .3;   // how hard the sliders are held near 0, against the mean squared effect of a slider
 /** Minimises |r - J d|^2 + lam |x + d|^2 with every x + d in [-1, 1]: cyclic coordinate descent on the quadratic model. Returns the new x. */
-function bounded(J, r, x, lam) {
+function bounded(J, r, x, lam, hold) {
   const K = x.length, z = [...x], rr = [...r], dg = J.map(c => c.reduce((t, v) => t + v * v, 0));
   for (let sweep = 0; sweep < 200; sweep++) {
     let moved = 0;
     for (let k = 0; k < K; k++) {
       const col = J[k], old = z[k]; let num = dg[k] * old; for (let i = 0; i < col.length; i++) num += col[i] * rr[i];
-      const nz = Math.max(-1, Math.min(1, num / (dg[k] + lam))), d = nz - old; if (d) { z[k] = nz; for (let i = 0; i < col.length; i++) rr[i] -= col[i] * d; moved = Math.max(moved, Math.abs(d)); }
+      const nz = Math.max(-1, Math.min(1, num / (dg[k] + lam * hold[k]))), d = nz - old; if (d) { z[k] = nz; for (let i = 0; i < col.length; i++) rr[i] -= col[i] * d; moved = Math.max(moved, Math.abs(d)); }
     }
     if (moved < 1e-4) break;
   }
@@ -70,7 +73,7 @@ export async function fit(photo, run, say = () => {}) {
       const up = [...x], dn = [...x]; up[k] = Math.min(1, x[k] + .6); dn[k] = Math.max(-1, x[k] - .6); const Lu = await look(up), Ld = await look(dn); if (!Lu || !Ld) { why = `no face on the render for ${K[k][0]}`; return null; }
       const ru = residual(P, Lu, W), rd = residual(P, Ld, W), h = up[k] - dn[k]; J.push(rd.map((v, i) => (v - ru[i]) / h));
     }
-    const mean = J.reduce((t, c) => t + c.reduce((a, v) => a + v * v, 0), 0) / K.length, z = bounded(J, r, x, LAM * mean);
+    const mean = J.reduce((t, c) => t + c.reduce((a, v) => a + v * v, 0), 0) / K.length, z = bounded(J, r, x, LAM * mean, K.map(([n]) => HOLD[n]));
     trace.push({ outer, e: +norm(r).toFixed(5), x: z.map(v => +v.toFixed(2)) });
     x = x.map((v, k) => v + .7 * (z[k] - v)); L = await look(x); if (!L) break; r = residual(P, L, W); const e = norm(r); if (e < best.e) best = { x: [...x], e };
   }
