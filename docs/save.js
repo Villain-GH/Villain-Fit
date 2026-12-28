@@ -53,4 +53,18 @@ export async function toGame(name, text) {
   return path;
 }
 
+/** Writes `text` as `name` straight into Villain Wear's data folder (the one that holds villain-wear-characters). A different file of that name already there is kept
+ *  first as "<name> previous" (the one before it is replaced), so a face saved in the game is never lost to this. Returns the path shown to the player. */
+export async function toData(name, text) {
+  let dir = await remembered();
+  if (!dir || dir.name === FOLDER) dir = await showDirectoryPicker({ id: 'villain-wear-data', mode: 'readwrite' });
+  if (dir.name === FOLDER) throw new Error('That is the villain-wear-characters folder. Pick the folder that holds it (Villain Wear\'s data folder).');
+  const put = async (file, t) => { const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); try { await w.write(t); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; } };
+  let old = null; try { old = await (await (await dir.getFileHandle(name)).getFile()).text(); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+  if (old !== null && old !== text) await put(name.replace(/\.txt$/, '.previous.txt'), old);
+  await put(name, text);
+  await idb('readwrite', s => s.put(dir, KEY)).catch(() => {});
+  return dir.name + '/' + name;
+}
+
 export const canSave = () => typeof window.showDirectoryPicker === 'function';

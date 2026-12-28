@@ -185,6 +185,8 @@ export async function headShot(text, run, yaw = 0, pitch = .02) {
 }
 /** The head as the last dress drew it, so a slider can sculpt it again without dressing everything again. */
 let head = null;
+/** The head as the figure shows it now: its vertices (sculpted, the bone sliders on), its triangles, and the vertices as the game made it, or null before a head is drawn. */
+export function headNow() { if (!head) return null; const m = shaped(head.m); return { pos: m.pos, idx: m.idx, own: head.m.pos }; }
 /** The Face tab moved a slider: the head again, from the sliders given to `setFace`. */
 export function reface(view) {
   if (!head) return; view.set('skin0', shaped(head.m), head.skin, { look: head.look, gloss: .05, back: 0 });

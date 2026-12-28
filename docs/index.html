@@ -57,8 +57,8 @@
 </dialog>
 <aside id="face">
   <p id="faceSay" role="status"></p>
-  <div id="out" hidden><input id="cname" type="text" value="My face" maxlength="40" aria-label="Character name"><button id="save" class="side">Save into the game</button><button id="dl" class="side">Download file</button><button id="forget" class="side" hidden>Forget folder</button><button id="skinf" class="side" hidden>Skin tone file</button></div>
-  <div class="line"><span id="who" role="group" aria-label="Character"><button class="side" data-who="lucia" aria-pressed="true">Lucia</button><button class="side" data-who="jason" aria-pressed="false">Jason</button></span><button id="photo" class="side">Face from a photo</button></div>
+  <div id="out" hidden><input id="cname" type="text" value="My face" maxlength="40" aria-label="Character name"><button id="save" class="side">Save into the game</button><button id="dl" class="side">Download file</button><button id="forget" class="side" hidden>Forget folder</button><button id="skinf" class="side" hidden>Skin tone file</button><button id="warpf" class="side" hidden>Face shape file</button></div>
+  <div class="line"><span id="who" role="group" aria-label="Character"><button class="side" data-who="lucia" aria-pressed="true">Lucia</button><button class="side" data-who="jason" aria-pressed="false">Jason</button></span><button id="photo" class="side">Face from a photo</button><button id="reshape" class="side" aria-pressed="false" disabled>Reshape the face</button><label id="mirrorl" hidden><input id="mirror" type="checkbox" checked> Mirror</label><button id="clearwarp" class="side" hidden>Clear reshaping</button></div>
 </aside>
 <input id="folder" type="file" webkitdirectory hidden><input id="photofile" type="file" accept="image/*" multiple hidden><input id="videofile" type="file" accept="video/*" hidden><input id="file" type="file" accept=".txt" hidden>
 </body>

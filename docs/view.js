@@ -67,10 +67,30 @@ export class View {
     c.addEventListener('pointerup', () => last = null); c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('wheel', e => { e.preventDefault(); this.dist = Math.max(.35, Math.min(6, this.dist * Math.exp(e.deltaY * .001))); this.draw(); }, { passive: false });
   }
-  draw() { if (!this.wait) { this.wait = true; requestAnimationFrame(() => { this.wait = false; this.now(); }); } }
+  /** The camera's axes as unit vectors: forward, right and up, and the eye. */
+  basis() {
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), f = [sy * cp, cy * cp, -sp], eye = this.at.map((v, i) => v - f[i] * this.dist), r = [cy, -sy, 0],
+      u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    return { f, eye, r, u };
+  }
+  /** The picture's size in CSS pixels (a canvas that is not on the page: its own size). */
+  size() { const c = this.canvas; return [c.clientWidth || c.width, c.clientHeight || c.height]; }
+  /** The ray through the pixel (x, y), CSS pixels from the canvas's corner: its start and a unit direction. */
+  ray(x, y) {
+    const { f, eye, r, u } = this.basis(), [w, h] = this.size(), F = 1 / Math.tan(.26), a = [(2 * x / w - 1) * (w / h) / F, (1 - 2 * y / h) / F], d = f.map((v, i) => v + r[i] * a[0] + u[i] * a[1]), n = Math.hypot(...d);
+    return { o: eye, d: d.map(v => v / n) };
+  }
+  /** Where the point p lands: [x, y] in CSS pixels and its depth along the view, in metres. */
+  project(p) {
+    const { f, eye, r, u } = this.basis(), [w, h] = this.size(), F = 1 / Math.tan(.26), q = p.map((v, i) => v - eye[i]), dot = a => a[0] * q[0] + a[1] * q[1] + a[2] * q[2], t = dot(f);
+    return [(F / (w / h) * dot(r) / t * .5 + .5) * w, (.5 - F * dot(u) / t * .5) * h, t];
+  }
+  /** Metres one CSS pixel covers at depth t. */
+  mpp(t) { return 2 * t * Math.tan(.26) / this.size()[1]; }
+  draw() { if (!this.wait) { this.wait = true; requestAnimationFrame(() => { this.wait = false; this.now(); this.after?.(); }); } }
   now() {
     const gl = this.gl, c = this.canvas, q = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth * q | 0 || c.width, h = c.clientHeight * q | 0 || c.height; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), f = [sy * cp, cy * cp, -sp], eye = this.at.map((v, i) => v - f[i] * this.dist), r = [cy, -sy, 0], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    const { f, eye, r, u } = this.basis();
     const F = 1 / Math.tan(.26), A = w / h, n = .02, fa = 20, dot = a => -(a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2]), P = (fa + n) / (fa - n), Q = -2 * fa * n / (fa - n), m = [];
     for (let k = 0; k < 4; k++) { const g = a => k < 3 ? a[k] : dot(a); m.push(F / A * g(r), F * g(u), P * g(f) + (k === 3 ? Q : 0), g(f)); }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(this.pr); gl.uniformMatrix4fv(this.u.m, false, m); gl.uniform3fv(this.u.eye, eye);

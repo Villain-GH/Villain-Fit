@@ -34,6 +34,8 @@ export class Menu {
   eyeSet(hex) { this.x.eye_set?.(hex ? parseInt(hex, 16) : 0x1000000); }
   /** Tells the menu what each of these worn pieces is before any dye: [[item number, 0xRRGGBB], ...]. */
   stock(list) { for (const [item, rgb] of list) this.x.stock?.(item, rgb); }
+  /** The page starts (true) or ends (false) dragging a handle of the face warp: the face tool's history keeps one step for the whole drag. */
+  drag(on) { this.x.drag_hold?.(on ? 1 : 0); }
   /** The Face tab's sliders now, as `face key value` lines. */
   faceText() { return this.x.face_text ? new TextDecoder().decode(this.took(this.x.face_text())) : ''; }
   /** `face key value` lines into the Face tab's sliders; the lines now in them. The page is not told of this change by `on.face`: the caller has the lines. */

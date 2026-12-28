@@ -15,6 +15,7 @@ h1{font-size:36px;letter-spacing:.03em}
 #missing{position:fixed;text-align:center;font-size:13px;color:var(--dim);pointer-events:none}
 #face{position:fixed;left:190px;bottom:68px;width:min(300px,calc(100vw - 210px));display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 .side{pointer-events:auto;font:600 14px system-ui,sans-serif;cursor:pointer;border:1px solid #d4b87899;border-radius:8px;background:#1b1824e6;color:var(--gold);padding:9px 14px}.side:hover{background:#2a2438}
+.marks{position:fixed;pointer-events:none}#reshape[aria-pressed=true]{background:var(--gold,#f0c24a);color:#201b2b}#mirrorl{font-size:13px;color:var(--dim);background:#1b1824cc;border-radius:8px;padding:2px 8px;pointer-events:auto}
 #faceSay{font-size:13px;color:var(--dim);background:#1b1824cc;border-radius:8px;padding:0 6px}#faceSay:empty{display:none}
 #tips{margin:auto;max-width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:22px;border:2px solid #d4b87855;border-radius:18px;background:#1b1824;color:var(--text)}
 #tips::backdrop{background:#000a}
