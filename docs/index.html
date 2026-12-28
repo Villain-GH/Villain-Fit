@@ -30,6 +30,22 @@
   </div>
 </section>
 <p id="missing" role="status"></p>
-<input id="folder" type="file" webkitdirectory hidden><input id="file" type="file" accept=".txt" hidden>
+<dialog id="tips" aria-labelledby="tipsh">
+  <h2 id="tipsh">A photo that works</h2>
+  <p>The page reads the shape of the face from one picture. It never leaves your PC.</p>
+  <figure class="good"><img src="tips/good.svg" alt="A face looking straight at the camera, evenly lit, nothing in front of it" width="160" height="200"><figcaption>Straight at the camera, even light, whole head in view</figcaption></figure>
+  <ul class="no">
+    <li><img src="tips/turned.svg" alt="A face turned to the side" width="160" height="200"><span>Turned to the side</span></li>
+    <li><img src="tips/down.svg" alt="A face tipped down" width="160" height="200"><span>Looking down or up</span></li>
+    <li><img src="tips/hat.svg" alt="A face with a cap and sunglasses" width="160" height="200"><span>Hats and sunglasses</span></li>
+    <li><img src="tips/shadow.svg" alt="A face with one half in shadow" width="160" height="200"><span>Hard shadows</span></li>
+    <li><img src="tips/hair.svg" alt="A face with hair over the eyes" width="160" height="200"><span>Hair over the face</span></li>
+    <li><img src="tips/far.svg" alt="A face far away, small in the picture" width="160" height="200"><span>Too far away</span></li>
+  </ul>
+  <p class="small">One face only. A plain ID or passport style photo is the best. Glasses with clear lenses are fine, a smile is fine, a neutral face reads best.</p>
+  <div class="row"><button id="pick" class="main">Choose a photo</button><button id="tipsx" class="side">Cancel</button></div>
+</dialog>
+<aside id="face"><button id="photo" class="side">Face from a photo</button><p id="faceSay" role="status"></p></aside>
+<input id="folder" type="file" webkitdirectory hidden><input id="photofile" type="file" accept="image/*" hidden><input id="file" type="file" accept=".txt" hidden>
 </body>
 </html>

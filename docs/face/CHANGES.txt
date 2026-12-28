@@ -1,0 +1,8 @@
+MediaPipe Tasks Vision 1.5.0 (Apache License 2.0, see LICENSE and NOTICE) and the Face Landmarker model, as shipped by Google.
+
+Change to vision_bundle.mjs (Apache-2.0 section 4b): the metrics logger's flush() now always takes its "net-send-failed" path, so the
+library never sends its usage metrics to odml.pa.googleapis.com. The page's Content-Security-Policy (connect-src 'self') blocks it as well.
+The photo is analysed on the visitor's PC only. Nothing else in the file was changed.
+
+face_landmarker.task: float16 v1 from https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+SHA-256 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
